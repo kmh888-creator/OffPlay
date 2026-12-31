@@ -158,7 +158,8 @@ class MainActivity : FlutterActivity() {
                 PackagerInstallState.message = "正在写入安装包…"
                 val session = pi.openSession(sessionId)
                 try {
-                    session.openWrite("packager.apk", 0, size).use { out ->
+                    val out: java.io.OutputStream = session.openWrite("packager.apk", 0, size)
+                    try {
                         apk.inputStream().use { input ->
                             val buf = ByteArray(128 * 1024)
                             var written = 0L
@@ -169,8 +170,11 @@ class MainActivity : FlutterActivity() {
                                 written += n
                                 PackagerInstallState.progress = if (size > 0) ((written * 100) / size).toInt() else 0
                             }
-                            out.fsync()
+                            out.flush()
+                            session.fsync(out)
                         }
+                    } finally {
+                        try { out.close() } catch (_: Throwable) {}
                     }
                     val cb = Intent(context, PkgInstallReceiver::class.java).setAction(PkgInstallReceiver.ACTION_STATUS)
                     var flags = PendingIntent.FLAG_UPDATE_CURRENT
