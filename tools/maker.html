@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OffPlay 游戏文件制作器</title>
+<style>
+  :root {
+    --bg: #0b1220; --card: #141d2e; --card2: #1a2438; --line: #243149;
+    --fg: #e6edf7; --sub: #93a4bd; --brand: #38bdf8; --brand2: #0ea5e9; --ok: #34d399; --warn: #fbbf24; --err: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.55 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 20px 16px 48px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+  header .logo { width: 40px; height: 40px; border-radius: 12px; background: linear-gradient(135deg, var(--brand), #6366f1); display: grid; place-items: center; font-size: 22px; }
+  h1 { font-size: 20px; margin: 0; }
+  .sub { color: var(--sub); font-size: 12.5px; margin: 0 0 18px; }
+  .grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  .card h2 { font-size: 14px; margin: 0 0 10px; font-weight: 700; }
+  label { display: block; font-size: 12px; color: var(--sub); margin: 10px 0 4px; }
+  input[type=text], textarea {
+    width: 100%; background: var(--card2); color: var(--fg); border: 1px solid var(--line); border-radius: 10px;
+    padding: 9px 10px; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; outline: none;
+  }
+  input[type=text]:focus, textarea:focus { border-color: var(--brand); }
+  textarea { min-height: 300px; resize: vertical; tab-size: 2; }
+  .row { display: grid; grid-template-columns: 90px 1fr 1fr; gap: 10px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  button, .filebtn {
+    border: 0; border-radius: 10px; padding: 9px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+    background: var(--card2); color: var(--fg); border: 1px solid var(--line);
+  }
+  button.primary { background: linear-gradient(135deg, var(--brand), var(--brand2)); color: #05121f; border: 0; }
+  button.ghost { background: transparent; }
+  button:hover, .filebtn:hover { filter: brightness(1.12); }
+  .filebtn { display: inline-block; }
+  .filebtn input { display: none; }
+  #msg { margin-top: 10px; font-size: 12.5px; min-height: 18px; }
+  .ok { color: var(--ok); } .err { color: var(--err); } .warn { color: var(--warn); }
+  .queue { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .item { display: flex; align-items: center; gap: 8px; background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 12.5px; }
+  .item .ic { font-size: 18px; }
+  .item .nm { font-weight: 700; }
+  .item .id { color: var(--sub); font-family: ui-monospace, monospace; font-size: 11.5px; }
+  .item .x { margin-left: auto; cursor: pointer; color: var(--err); background: none; border: 0; padding: 2px 6px; font-size: 14px; }
+  .hint { color: var(--sub); font-size: 12px; margin-top: 10px; line-height: 1.6; }
+  .hint code { background: var(--card2); padding: 1px 5px; border-radius: 5px; font-size: 11.5px; }
+  .check { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--sub); margin-top: 8px; }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; color: var(--brand); font-size: 12.5px; }
+  pre { background: var(--card2); border-radius: 10px; padding: 10px; overflow: auto; font-size: 12px; line-height: 1.5; }
+  footer { margin-top: 22px; color: var(--sub); font-size: 12px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">🎮</div>
+    <div>
+      <h1>OffPlay 游戏文件制作器</h1>
+    </div>
+  </header>
+  <p class="sub">把 OffScript 脚本（与内置游戏同一种语言：Dart 语法子集）打包成 OffPlay 专用的游戏导入文件 <b>.offpack</b>。完全在浏览器本地运行，不联网、不上传任何内容。</p>
+
+  <div class="grid">
+    <div class="card">
+      <h2>① 脚本</h2>
+      <div class="btns" style="margin-top:0">
+        <label class="filebtn">📂 选择脚本文件（.dart / .os / .txt / .py 等文本）
+          <input id="file" type="file">
+        </label>
+        <button class="ghost" id="loadSample">载入示例脚本</button>
+        <button class="ghost" id="clearCode">清空</button>
+      </div>
+      <label for="code">脚本内容</label>
+      <textarea id="code" spellcheck="false" placeholder="// 在这里粘贴或输入 OffScript 脚本，例如：&#10;int score = 0;&#10;void init() { score = 0; }&#10;void update(double dt) { }&#10;void draw(Canvas g) {&#10;  g.clear(0xFF0B1220);&#10;  g.text(&quot;得分 &quot; + str(score), 12, 24, 16, 0xFFFFFFFF);&#10;}"></textarea>
+      <div id="msg"></div>
+    </div>
+
+    <div class="card">
+      <h2>② 游戏信息</h2>
+      <div class="row">
+        <div>
+          <label for="icon">图标（emoji）</label>
+          <input id="icon" type="text" value="🎮" maxlength="8">
+        </div>
+        <div style="grid-column: span 2">
+          <label for="name">游戏名称 *</label>
+          <input id="name" type="text" maxlength="40" placeholder="例如：接苹果">
+        </div>
+      </div>
+      <label for="desc">简介（可选）</label>
+      <input id="desc" type="text" maxlength="120" placeholder="一句话介绍玩法">
+      <div class="row2">
+        <div>
+          <label for="author">作者（可选）</label>
+          <input id="author" type="text" maxlength="40" placeholder="你的名字">
+        </div>
+        <div>
+          <label for="id">游戏 ID（可选，自动加 tp_）</label>
+          <input id="gid" type="text" maxlength="40" placeholder="tp_my_game">
+        </div>
+      </div>
+
+      <div class="btns">
+        <button class="primary" id="genOne">⬇️ 生成 .offpack</button>
+        <button id="addQueue">＋ 加入游戏包</button>
+      </div>
+      <div class="check">
+        <input type="checkbox" id="keepQueue" checked><label for="keepQueue" style="margin:0;color:var(--sub)">同时把当前游戏放进“游戏包列表”（一次导出多款游戏）</label>
+      </div>
+
+      <h2 style="margin-top:16px">游戏包列表（<span id="qcount">0</span>）</h2>
+      <div class="queue" id="queue"></div>
+      <div class="btns">
+        <button class="primary" id="genAll" disabled>📦 打包全部并下载 .offpack</button>
+        <button class="ghost" id="clearQueue">清空列表</button>
+      </div>
+
+      <details>
+        <summary>怎么在 OffPlay 里导入？</summary>
+        <div class="hint">
+          1. 点“生成 .offpack”得到 <code>xxx.offpack</code> 文件（传到手机，或直接在手机上打开本页面制作）；<br>
+          2. 打开 OffPlay → 设置 → <b>第三方游戏</b> → <b>导入游戏包</b> → 选择该文件；<br>
+          3. 导入后回到首页，在「第三方」分类里就能玩到，最高分照常记录；<br>
+          4. 设置 → <b>导出游戏</b> 可以把已导入的游戏再次打包成同样格式的 .offpack（可再次导入）。
+        </div>
+      </details>
+      <details open>
+        <summary>脚本函数速查</summary>
+        <div class="hint">
+          生命周期：<code>void init()</code>、<code>void update(double dt)</code>、<code>void draw(Canvas g)</code>、
+          <code>void onTap(double x, double y)</code>、<code>void onDrag(double x, double y, double dx, double dy)</code>、<code>void onRelease()</code>。<br>
+          绘图：<code>g.clear(color)</code>、<code>g.rect(x,y,w,h,color[,radius])</code>、<code>g.circle(x,y,r,color)</code>、
+          <code>g.line(x1,y1,x2,y2,color[,width])</code>、<code>g.text(s,x,y,size,color[,align])</code>、<code>g.emoji(s,x,y,size)</code>；
+          画布尺寸用 <code>W</code>、<code>H</code> 或 <code>g.width</code>、<code>g.height</code>。<br>
+          计分：给全局变量 <code>score</code> 赋值即自动显示并记录最高分；<code>finish("结算文字")</code> 结束本局。<br>
+          内置函数：<code>rand(a,b)</code> <code>randInt(a,b)</code> <code>abs</code> <code>sin</code> <code>cos</code> <code>tan</code> <code>atan2</code>
+          <code>sqrt</code> <code>pow</code> <code>floor</code> <code>ceil</code> <code>round</code> <code>min</code> <code>max</code>
+          <code>str</code> <code>int</code> <code>len</code> <code>print</code> <code>finish</code> <code>pi</code>。<br>
+          颜色写法：<code>0xAARRGGBB</code>，例如 <code>0xFF38BDF8</code>；只写 <code>0xRRGGBB</code> 会自动补不透明。<br>
+          语言：<code>var / int / double / String / bool</code> 声明、函数、<code>if/else</code>、<code>while</code>、<code>for(;;)</code>、
+          <code>for (var x in list)</code>、<code>break/continue/return</code>、列表 <code>[1,2,3]</code>、字符串 <code>+</code>、三元 <code>? :</code>。
+        </div>
+      </details>
+    </div>
+  </div>
+  <footer>OffPlay 游戏文件制作器 · 单文件离线网页 · 生成格式：offplay-offpack v1（zip）</footer>
+</div>
+
+<script>
+// ===== PACK-CORE-START =====
+// ---- 极简 zip 写入器（仅 store 无压缩，足够 .offpack 使用）----
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+const te = new TextEncoder();
+
+function sanitizeGameId(raw) {
+  let s = String(raw || '').trim().toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '');
+  if (!s) s = 'game';
+  if (!s.startsWith('tp_')) s = 'tp_' + s;
+  if (s.length > 40) s = s.slice(0, 40).replace(/_+$/, '');
+  return s;
+}
+
+/** 构建 zip：entries = [{name, data:Uint8Array}]，返回 Uint8Array */
+function buildZip(entries) {
+  const chunks = [];
+  const central = [];
+  let offset = 0;
+  const now = new Date();
+  const dosTime = ((now.getHours() & 31) << 11) | ((now.getMinutes() & 63) << 5) | ((now.getSeconds() / 2) & 31);
+  const dosDate = (((now.getFullYear() - 1980) & 127) << 9) | (((now.getMonth() + 1) & 15) << 5) | (now.getDate() & 31);
+  for (const e of entries) {
+    const nameBytes = te.encode(e.name);
+    const data = e.data;
+    const crc = crc32(data);
+    const local = new Uint8Array(30 + nameBytes.length);
+    const dv = new DataView(local.buffer);
+    dv.setUint32(0, 0x04034b50, true);
+    dv.setUint16(4, 20, true);          // version needed
+    dv.setUint16(6, 0x0800, true);      // UTF-8 filename flag
+    dv.setUint16(8, 0, true);           // method: store
+    dv.setUint16(10, dosTime, true);
+    dv.setUint16(12, dosDate, true);
+    dv.setUint32(14, crc, true);
+    dv.setUint32(18, data.length, true);
+    dv.setUint32(22, data.length, true);
+    dv.setUint16(26, nameBytes.length, true);
+    dv.setUint16(28, 0, true);
+    local.set(nameBytes, 30);
+    chunks.push(local, data);
+
+    const cent = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(cent.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);          // version made by
+    cv.setUint16(6, 20, true);          // version needed
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, dosTime, true);
+    cv.setUint16(14, dosDate, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, data.length, true);
+    cv.setUint32(24, data.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, offset, true);
+    cent.set(nameBytes, 46);
+    central.push(cent);
+    offset += local.length + data.length;
+  }
+  let cdSize = 0;
+  for (const c of central) { chunks.push(c); cdSize += c.length; }
+  const end = new Uint8Array(22);
+  const ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, cdSize, true);
+  ev.setUint32(16, offset, true);
+  chunks.push(end);
+  const total = chunks.reduce((a, b) => a + b.length, 0);
+  const out = new Uint8Array(total);
+  let p = 0;
+  for (const c of chunks) { out.set(c, p); p += c.length; }
+  return out;
+}
+
+/** 把若干游戏打包为 .offpack 字节：games = [{id,name,icon,desc,author,source}] */
+function buildOffpack(games, packName) {
+  if (!games || !games.length) throw new Error('没有可打包的游戏');
+  const seen = {};
+  const cleaned = [];
+  for (const raw of games) {
+    const name = String(raw.name || '').trim().slice(0, 40);
+    if (!name) throw new Error('游戏缺少名称');
+    const source = String(raw.source || '');
+    if (!source.trim()) throw new Error('游戏「' + name + '」没有脚本内容');
+    let id = sanitizeGameId(raw.id || name);
+    if (seen[id]) { let n = 2; while (seen[id + '_' + n]) n++; id = id + '_' + n; }
+    seen[id] = true;
+    cleaned.push({
+      id,
+      name,
+      icon: (String(raw.icon || '🎮').trim() || '🎮').slice(0, 8),
+      desc: String(raw.desc || '').trim().slice(0, 120),
+      author: String(raw.author || '').trim().slice(0, 40),
+      source,
+      entry: 'games/' + id + '/main.dart',
+    });
+  }
+  const manifest = {
+    format: 'offplay-offpack',
+    version: 1,
+    packName: String(packName || 'offplay-pack').trim().slice(0, 60) || 'offplay-pack',
+    exportedBy: 'OffPlay Maker (web) v1.2.0',
+    createdAt: Date.now(),
+    games: cleaned.map(g => ({ id: g.id, name: g.name, icon: g.icon, desc: g.desc, author: g.author, entry: g.entry })),
+  };
+  const entries = [{ name: 'manifest.json', data: te.encode(JSON.stringify(manifest, null, 2)) }];
+  for (const g of cleaned) entries.push({ name: g.entry, data: te.encode(g.source) });
+  return buildZip(entries);
+}
+// ===== PACK-CORE-END =====
+
+// ---------------- 页面逻辑 ----------------
+(function () {
+  if (typeof document === 'undefined') return; // 允许在 Node 中加载核心函数做测试
+  const $ = (id) => document.getElementById(id);
+  const SAMPLE = `// 接苹果（示例）—— 触摸/拖动移动篮子
+double px = 180;
+double ax = 180;
+double ay = -30;
+double spd = 160;
+double boost = 0;
+int score = 0;
+
+void placeApple() {
+  ax = rand(26, W - 26);
+  ay = -30;
+}
+
+void init() {
+  px = W / 2;
+  boost = 0;
+  score = 0;
+  placeApple();
+}
+
+void update(double dt) {
+  boost = boost + dt * 14;
+  spd = 160 + boost;
+  ay = ay + spd * dt;
+  if (ay > H - 86 && abs(ax - px) < 46) {
+    score = score + 1;
+    placeApple();
+  } else if (ay > H + 30) {
+    placeApple();
+    if (score > 0) score = score - 1;
+  }
+}
+
+void draw(Canvas g) {
+  double w = g.width;
+  double h = g.height;
+  g.clear(0xFF0B1220);
+  g.rect(0, h - 56, w, 56, 0xFF13233B);
+  g.rect(px - 44, h - 86, 88, 16, 0xFF38BDF8, 8);
+  g.rect(px - 36, h - 72, 72, 14, 0xFF0EA5E9, 6);
+  g.emoji("🍎", ax, ay, 34);
+  g.text("得分 " + str(score), 14, h - 30, 16, 0xFFFFFFFF);
+  g.text("触摸或拖动屏幕移动篮子", w / 2, 26, 13, 0xFF94A3B8, 1);
+}
+
+void onTap(double x, double y) { px = x; }
+void onDrag(double x, double y, double dx, double dy) { px = x; }
+`;
+
+  let queue = [];
+  let msgTimer = null;
+
+  function msg(text, cls) {
+    const el = $('msg');
+    el.textContent = text;
+    el.className = cls || '';
+    clearTimeout(msgTimer);
+    if (cls === 'ok') msgTimer = setTimeout(() => { if (el.textContent === text) { el.textContent = ''; } }, 6000);
+  }
+
+  function currentGame() {
+    const source = $('code').value;
+    const name = $('name').value.trim();
+    if (!source.trim()) { msg('请先选择或粘贴脚本内容', 'err'); return null; }
+    if (!name) { msg('请填写游戏名称', 'err'); return null; }
+    let gid = $('gid').value.trim();
+    if (!gid) gid = 'tp_' + Date.now().toString(36);
+    return {
+      id: gid,
+      name,
+      icon: $('icon').value.trim() || '🎮',
+      desc: $('desc').value.trim(),
+      author: $('author').value.trim(),
+      source,
+    };
+  }
+
+  function download(bytes, filename) {
+    const blob = new Blob([bytes], { type: 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
+  }
+
+  function safeFileName(s) {
+    return String(s || 'offplay').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 40) || 'offplay';
+  }
+
+  function checkScript(src) {
+    if (!/\bvoid\s+draw\s*\(/.test(src)) return '提示：脚本里没有找到 void draw(Canvas g) 绘制函数，游戏可能没有画面。';
+    if (/\bdef\s+\w+\s*\(/.test(src) || /^\s*(import|from)\s+\w+/m.test(src)) return '检测到 Python 语法。OffPlay 第三方游戏使用 Dart 风格脚本（OffScript），请改写为 Dart 语法。';
+    return '';
+  }
+
+  function renderQueue() {
+    const box = $('queue');
+    box.innerHTML = '';
+    queue.forEach((g, i) => {
+      const div = document.createElement('div');
+      div.className = 'item';
+      const ic = document.createElement('span'); ic.className = 'ic'; ic.textContent = g.icon;
+      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = g.name;
+      const id = document.createElement('span'); id.className = 'id'; id.textContent = g.id;
+      const x = document.createElement('button'); x.className = 'x'; x.textContent = '✕'; x.title = '移除';
+      x.onclick = () => { queue.splice(i, 1); renderQueue(); };
+      div.append(ic, nm, id, x);
+      box.appendChild(div);
+    });
+    $('qcount').textContent = String(queue.length);
+    $('genAll').disabled = queue.length === 0;
+  }
+
+  $('file').addEventListener('change', (ev) => {
+    const f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    if (f.size > 256 * 1024) { msg('脚本文件过大（上限 256 KB）', 'err'); ev.target.value = ''; return; }
+    const r = new FileReader();
+    r.onload = () => {
+      $('code').value = String(r.result || '').replace(/^\uFEFF/, '');
+      if (!$('name').value) $('name').value = f.name.replace(/\.[^.]+$/, '');
+      const warn = checkScript($('code').value);
+      msg(warn ? ('已载入 ' + f.name + '。' + warn) : ('已载入脚本：' + f.name + '（' + f.size + ' 字节）'), warn ? 'warn' : 'ok');
+    };
+    r.readAsText(f, 'utf-8');
+    ev.target.value = '';
+  });
+
+  $('loadSample').onclick = () => {
+    $('code').value = SAMPLE;
+    $('name').value = '接苹果';
+    $('icon').value = '🍎';
+    $('desc').value = '拖动篮子接住落下的苹果';
+    $('author').value = '我';
+    $('gid').value = 'tp_catch_apple';
+    msg('已载入示例脚本，点击“生成 .offpack”试试', 'ok');
+  };
+
+  $('clearCode').onclick = () => { $('code').value = ''; msg('', ''); };
+
+  $('genOne').onclick = () => {
+    const g = currentGame();
+    if (!g) return;
+    try {
+      let games = [g];
+      if ($('keepQueue').checked && queue.length) {
+        games = queue.concat([g]);
+      }
+      const bytes = buildOffpack(games, games.length > 1 ? ('我的 OffPlay 游戏包（' + games.length + ' 款）') : g.name);
+      const fn = safeFileName(g.name) + '.offpack';
+      download(bytes, fn);
+      msg('✅ 已生成 ' + fn + '（' + bytes.length + ' 字节，含 ' + games.length + ' 款游戏）。把它导入 OffPlay：设置 → 第三方游戏 → 导入游戏包。', 'ok');
+    } catch (e) {
+      msg('生成失败：' + (e && e.message ? e.message : e), 'err');
+    }
+  };
+
+  $('addQueue').onclick = () => {
+    const g = currentGame();
+    if (!g) return;
+    const id = sanitizeGameId(g.id || g.name);
+    if (queue.some(q => q.id === id)) { msg('游戏包列表里已经有 id 为 ' + id + ' 的游戏了', 'err'); return; }
+    queue.push(g);
+    renderQueue();
+    msg('已加入游戏包列表：' + g.name + '（共 ' + queue.length + ' 款）', 'ok');
+  };
+
+  $('genAll').onclick = () => {
+    if (!queue.length) return;
+    try {
+      const bytes = buildOffpack(queue, '我的 OffPlay 游戏包（' + queue.length + ' 款）');
+      const fn = 'offplay-pack-' + queue.length + '.offpack';
+      download(bytes, fn);
+      msg('✅ 已生成 ' + fn + '（' + bytes.length + ' 字节，含 ' + queue.length + ' 款游戏）', 'ok');
+    } catch (e) {
+      msg('生成失败：' + (e && e.message ? e.message : e), 'err');
+    }
+  };
+
+  $('clearQueue').onclick = () => { queue = []; renderQueue(); msg('', ''); };
+
+  renderQueue();
+})();
+</script>
+</body>
+</html>

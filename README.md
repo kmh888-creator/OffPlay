@@ -1,69 +1,93 @@
-# OffPlay v1.1.0
+# OffPlay — 双端离线小游戏合集
 
-OffPlay 是一款**纯离线**小游戏合集 App（Android + iOS 双端，Flutter 一套代码），内置 **102 款单人小游戏 + 14 款双人同屏小游戏**，无网络依赖、无广告。
+**包名**：`com.kmh.offplay` · 纯离线 · 无广告 · 无联网多人 · Android + iOS 同一套 Flutter 代码
 
-- 包名：`com.kmh.offplay`，版本 1.1.0 (2)，minSdk 24 / iOS 15.0+
-- 安装包见 [Releases](https://github.com/kmh888-creator/OffPlay/releases)
-  - `OffPlay-1.1.0-android.apk`：Android release APK
-  - `OffPlay-1.1.0-unsigned.ipa`：iOS 未签名 IPA（TrollStore / AltStore / Sideloadly 自签安装）
+| 版本 | 内容 |
+| --- | --- |
+| v1.0.0 | 102 款自研离线小游戏（含 Chromium 小恐龙、合成大西瓜及主题变种、俄罗斯方块及变体） |
+| v1.1.0 | 设置：个性化（Android 默认 / M3 可换色 / MIUI X；iOS 默认 / iOS 18 风格）、反馈邮件、关于、单人/双人模式（14 款双人同屏游戏） |
+| **v1.2.0** | **设置新增「第三方游戏」与「导出游戏」：自定义 `.offpack` 导入格式、OffScript 脚本解释器、网页版「OffPlay 游戏文件制作器」`tools/maker.html`** |
 
-## v1.1.0 更新
+## v1.2.0：第三方游戏
 
-1. **设置**（首页右上角 ⚙️）
-   - **个性化**：Android 提供 默认 / Material 3 / MIUI X 三种风格自由切换，Material 3 下支持预设色 + 自定颜色（色相滑条）；iOS 提供 默认 / iOS 18 系统 App 风格 两种。
-   - **反馈**：一键打开邮件，自动填写收件人 `kinglll1311@gmail.com`。
-   - **关于**：应用信息、对应端的 GitHub 仓库与分发页链接。
-   - **模式切换**：单人模式 / 双人模式，选完立即生效，可随时在设置中更换。
-2. **双人模式**：只展示适合两人同一台设备上游玩的纯单机游戏（14 款，见下）。
+### 1. 直接体验
+设置 → 第三方游戏 → **安装示例**（3 款脚本示例：接苹果 / 打砖块 / 跳跃小鸟）；或 → **导入游戏包** 选择 `.offpack` 文件。
+导入后首页单人模式会出现「第三方」分类，玩法、最高分、游玩次数与内置游戏一致。
 
-## 游戏内容
+### 2. 第三方游戏是什么语言？
+与内置游戏相同的语言：**Dart 语法子集（OffScript）**，由 App 内置的解释器（`lib/thirdparty/script_lang.dart`）在运行时执行，所以导入后无需重新编译 App。
 
-### 单人模式（102 款）
-
-| 分类 | 数量 | 代表游戏 |
-|---|---|---|
-| 合成 | 13 | 合成大西瓜、合成饮料、合成动物、合成甜品、合成星球、合成宝石… |
-| 跑酷 | 7 | 小恐龙快跑（Chromium T-Rex）、小恐龙·极速版、像素忍者跑酷、像素小鸟、火箭穿洞、像素跳跳、翻滚小球 |
-| 方块 | 7 | 俄罗斯方块×4、方块爆破、2048×3 |
-| 益智 | 26 | 扫雷、数独、推箱子、华容道、汉诺塔、算24点、迷宫、接水管、数织… |
-| 街机 | 14 | 打砖块、太空侵略者、飞机大战、吃豆人、坦克大战、弹珠台、陨石躲避… |
-| 消消乐 | 11 | 消消乐、翻牌记忆、连连看、泡泡龙、倒水排序… |
-| 棋牌 | 9 | 五子棋、黑白棋、井字棋、四子棋、纸牌接龙、蜘蛛纸牌、跳棋 |
-| 休闲 | 15 | 打地鼠、切水果、跳一跳、投篮、高尔夫、别踩白块、心算挑战… |
-
-### 双人模式 · 同屏对战（14 款）
-
-- 对战（9）：双人乒乓球、双人冰球、双人贪吃蛇、双人坦克大战、双人俄罗斯方块、双人反应对决、双人拔河、双人躲避球、双人像素小鸟
-- 棋牌（5）：双人五子棋、双人井字棋、双人黑白棋、双人四子棋、双人记忆翻牌
-
-完整清单见随 Release 提供的 `OffPlay-1.1.0-游戏清单.md`。
-
-## 项目结构
-
-```
-lib/
-  main.dart                   # 入口 + 四种风格的首页
-  theme.dart                  # 风格定义、ThemeData、M3 主题色（ValueNotifier 持久化）
-  settings.dart               # 设置 / 个性化 / 模式切换 / 关于
-  catalog.dart                # 102 款单人 + 14 款双人注册表与分类
-  engine/base.dart            # 统一游戏骨架（计分/暂停/重开/结算/主题适配）+ Canvas 绘图工具
-  games/*.dart                # 玩法实现（suika/tetris/runner/puzzle/snake/match/board/cards/arcade/think/extra）
-  games/twoplayer_arcade.dart # 双人街机：乒乓球、冰球、贪吃蛇、坦克、俄罗斯方块、反应、拔河、躲避球、像素小鸟
-  games/twoplayer_board.dart  # 双人棋牌：五子棋、井字棋、黑白棋、四子棋、记忆翻牌
-test/
-  catalog_test.dart           # 目录完整性：102 单人 / 14 双人、id 唯一
-  smoke_test.dart             # 116 款游戏逐款冒烟 + 4 种风格首页/设置页渲染
+```dart
+int score = 0;
+void init() { score = 0; }
+void update(double dt) { }
+void draw(Canvas g) {
+  g.clear(0xFF0B1220);
+  g.circle(g.width / 2, g.height - 80, 24, 0xFF38BDF8);
+  g.text("得分 " + str(score), 12, 24, 16, 0xFFFFFFFF);
+}
+void onTap(double x, double y) { }
 ```
 
-依赖仅 `shared_preferences`（本地最高分）与 `url_launcher`（反馈邮件、GitHub 链接），无任何网络请求。
+钩子：`init()` `update(dt)` `draw(g)` `onTap(x,y)` `onDrag(x,y,dx,dy)` `onRelease()`；
+绘图：`g.clear / rect / circle / line / text / emoji`（`g.width` `g.height`，或全局 `W` `H`）；
+计分：给全局 `score` 赋值即显示并记录最高分；`finish("结算")` 结束本局；
+内置函数：`rand randInt abs sin cos tan atan2 sqrt pow floor ceil round min max str int len print finish pi`。
+
+完整速查见 App 内「第三方游戏 → 脚本说明 / 制作器」，或 `tools/maker.html` 页面底部。
+
+### 3. `.offpack` 导入文件格式
+一个 zip 压缩包，扩展名 `.offpack`：
+
+```
+manifest.json
+games/<id>/main.dart
+```
+
+```json
+{
+  "format": "offplay-offpack",
+  "version": 1,
+  "packName": "我的游戏包",
+  "exportedBy": "OffPlay Maker (web) v1.2.0",
+  "createdAt": 1767225600000,
+  "games": [
+    {"id":"tp_catch_apple","name":"接苹果","icon":"🍎","desc":"拖动篮子接住苹果","author":"我","entry":"games/tp_catch_apple/main.dart"}
+  ]
+}
+```
+
+规则：`id` 自动规范化为 `tp_` 前缀 + 小写字母数字下划线（避免与内置游戏冲突）；同 `id` 重复导入视为更新；单款脚本 ≤ 256 KB，整包 ≤ 4 MB，最多 200 款。
+
+### 4. 游戏文件制作器
+`tools/maker.html`（也随 Release 以 `OffPlay-游戏制作器.html` 提供）：单文件、纯离线网页，浏览器打开即用：
+选择/粘贴脚本文件 → 填名称、图标 emoji、简介、作者 → **生成 .offpack** → 回到 App「导入游戏包」。
+支持把多款游戏加入「游戏包列表」一次打包。
+
+### 5. 导出游戏
+设置 → 导出游戏：勾选已导入的第三方游戏 → **导出为 .offpack**（系统保存对话框保存），
+导出的文件与制作器产物格式完全一致，可再次被 OffPlay 导入，也可分享给其他人。
+
+### 6. 源码位置（v1.2.0 新增）
+```
+lib/thirdparty/script_lang.dart    OffScript 词法/语法/解释器
+lib/thirdparty/pack.dart           .offpack 编解码与校验
+lib/thirdparty/tp_store.dart       第三方游戏本地存储（thirdparty/*.json）
+lib/thirdparty/script_game.dart    ScriptGame：把脚本接到游戏引擎/画布
+lib/thirdparty/tp_samples.dart     3 款示例脚本
+lib/thirdparty_pages.dart          第三方游戏 / 导出游戏 / 脚本说明页面
+tools/maker.html                   OffPlay 游戏文件制作器（单文件网页）
+tools/gen_sample_pack.dart         生成示例 .offpack
+test/thirdparty_test.dart          解释器/打包/示例脚本单测
+test/thirdparty_ui_test.dart       ScriptGame 与三个页面的组件测试
+```
 
 ## 构建
 
 ```bash
 flutter pub get
-flutter test                                  # 目录测试 + 冒烟测试
-flutter build apk --release                   # Android
-flutter build ios --release --no-codesign     # iOS（需 macOS / Xcode）
+flutter test
+flutter build apk --release
+# iOS（macOS）：flutter build ios --release --no-codesign → 打包 Payload → .ipa
 ```
-
-CI（`.github/workflows/build.yml`）会在 push 时自动构建 APK 与未签名 IPA 并发布对应版本的 GitHub Release。
+见 `.github/workflows/build.yml`（iOS 未签名 IPA 与 Android APK 均由 GitHub Actions 构建并发布到 Releases）。

@@ -16,6 +16,8 @@ import 'games/think.dart';
 import 'games/extra.dart';
 import 'games/twoplayer_arcade.dart';
 import 'games/twoplayer_board.dart';
+import 'thirdparty/pack.dart';
+import 'thirdparty/script_game.dart';
 
 class GameEntry {
   final String id;
@@ -150,3 +152,17 @@ List<String> get kTwoPlayerCategories {
 List<GameEntry> gamesForMode({required bool dual}) => dual ? kTwoPlayerGames : kGames;
 
 List<String> categoriesForMode({required bool dual}) => dual ? kTwoPlayerCategories : kCategories;
+
+
+/// 第三方导入的游戏入口（仅单人模式显示，归类为「第三方」）。
+List<GameEntry> thirdPartyEntries(List<ThirdPartyGame> list) => [
+  for (final g in list)
+    GameEntry(
+      g.id,
+      g.name,
+      '第三方',
+      g.icon.isEmpty ? '🎮' : g.icon,
+      () => ScriptGame(g),
+      desc: g.desc.isNotEmpty ? g.desc : '第三方游戏${g.author.isNotEmpty ? ' · ${g.author}' : ''}',
+    ),
+];

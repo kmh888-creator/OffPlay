@@ -3,11 +3,14 @@ import 'engine/base.dart';
 import 'catalog.dart';
 import 'theme.dart';
 import 'settings.dart';
+import 'thirdparty/pack.dart';
+import 'thirdparty/tp_store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppState.init();
   await AppTheme.load();
+  await TpStore.ensureInit();
   runApp(const OffPlayApp());
 }
 
@@ -57,11 +60,14 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
+    return ValueListenableBuilder<List<ThirdPartyGame>>(
+      valueListenable: TpStore.games,
+      builder: (context, tpGames, _) => ValueListenableBuilder<bool>(
       valueListenable: AppTheme.dualMode,
       builder: (context, dual, _) {
-        final all = gamesForMode(dual: dual);
-        final cats = categoriesForMode(dual: dual);
+        final tp = dual ? const <GameEntry>[] : thirdPartyEntries(tpGames);
+        final all = [...gamesForMode(dual: dual), ...tp];
+        final cats = [...categoriesForMode(dual: dual), if (tp.isNotEmpty) '第三方'];
         final activeCat = cats.contains(cat) ? cat : '全部';
         final list = all.where((g) {
           if (activeCat != '全部' && g.cat != activeCat) return false;
@@ -80,6 +86,7 @@ class _HomePageState extends State<HomePage> {
             return _ios(context, dual, all, cats, activeCat, list);
         }
       },
+    ),
     );
   }
 

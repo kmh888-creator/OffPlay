@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'theme.dart';
+import 'thirdparty_pages.dart';
 
-const String kAppVersion = '1.1.0';
+const String kAppVersion = '1.2.0';
 const String kGithubRepo = 'https://github.com/kmh888-creator/OffPlay';
 const String kGithubReleases = 'https://github.com/kmh888-creator/OffPlay/releases';
 const String kFeedbackMail = 'kinglll1311@gmail.com';
@@ -87,6 +88,24 @@ class SettingsPage extends StatelessWidget {
                 title: '模式切换',
                 subtitle: dual ? '当前：双人模式（同屏对战，${kTwoPlayerCount} 款）' : '当前：单人模式（$kSingleCount 款）',
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ModePage())),
+              ),
+              _divider(look),
+              _row(
+                context,
+                look,
+                leading: const Text('🧩', style: TextStyle(fontSize: 22)),
+                title: '第三方游戏',
+                subtitle: '导入 .offpack 游戏包，或安装示例脚本游戏',
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ThirdPartyPage())),
+              ),
+              _divider(look),
+              _row(
+                context,
+                look,
+                leading: const Text('📦', style: TextStyle(fontSize: 22)),
+                title: '导出游戏',
+                subtitle: '把已导入的第三方游戏重新打包为 .offpack',
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ExportPage())),
               ),
             ]),
             _sectionTitle('支持', look),
