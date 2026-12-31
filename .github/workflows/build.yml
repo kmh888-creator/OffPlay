@@ -1,4 +1,4 @@
-name: Build OffPlay v1.3.0
+name: Build OffPlay v1.4.0
 
 on:
   workflow_dispatch:
@@ -23,7 +23,7 @@ jobs:
 
       - name: Restore source bundle
         run: |
-          curl -fsSL --retry 4 --retry-delay 5 -o /tmp/src.tgz "https://aka.doubaocdn.com/s/GvgnGkMgbk"
+          curl -fsSL --retry 4 --retry-delay 5 -o /tmp/src.tgz "https://aka.doubaocdn.com/s/zTV6ZCc3VK"
           tar xzf /tmp/src.tgz -C .
           rm -f test/widget_test.dart
           ls -la lib lib/thirdparty tools | head -40
@@ -43,7 +43,7 @@ jobs:
           git config user.name "OffPlay Bot"
           git config user.email "bot@users.noreply.github.com"
           git add -A
-          git commit -m "Sync OffPlay v1.3.0 source: bugfix & tank art [skip ci]" || echo "nothing to commit"
+          git commit -m "Sync OffPlay v1.4.0 source: +26 single & +10 two-player games [skip ci]" || echo "nothing to commit"
           git push origin HEAD:main
 
   ios:
@@ -71,13 +71,13 @@ jobs:
           rm -rf Payload
           mkdir -p Payload
           cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
-          zip -qry OffPlay-1.3.0-unsigned.ipa Payload
-          ls -la OffPlay-1.3.0-unsigned.ipa
+          zip -qry OffPlay-1.4.0-unsigned.ipa Payload
+          ls -la OffPlay-1.4.0-unsigned.ipa
 
       - uses: actions/upload-artifact@v4
         with:
           name: ios-ipa
-          path: OffPlay-1.3.0-unsigned.ipa
+          path: OffPlay-1.4.0-unsigned.ipa
           if-no-files-found: error
 
   android:
@@ -107,13 +107,13 @@ jobs:
 
       - name: Collect APK
         run: |
-          cp build/app/outputs/flutter-apk/app-release.apk OffPlay-1.3.0-android.apk
-          ls -la OffPlay-1.3.0-android.apk
+          cp build/app/outputs/flutter-apk/app-release.apk OffPlay-1.4.0-android.apk
+          ls -la OffPlay-1.4.0-android.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: OffPlay-1.3.0-android.apk
+          path: OffPlay-1.4.0-android.apk
           if-no-files-found: error
 
   release:
@@ -130,16 +130,16 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Create / update release v1.3.0
+      - name: Create / update release v1.4.0
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ls -la dist
-          cp tools/maker.html "dist/OffPlay-1.3.0-maker.html" || true
-          dart run tools/gen_sample_pack.dart "dist/OffPlay-1.3.0-sample.offpack" || true
-          NOTES="OffPlay v1.3.0 质量修复版：重绘矢量坦克（坦克大战不再是汽车 emoji，支持拖动二维移动+点击开炮）；修复双人乒乓/冰球/坦克/拔河画面冻结，并支持两名玩家同时多指操作；修复合成大西瓜拖动瞄准、小恐龙二段跳与下蹲、贪吃蛇转向队列、泡泡龙拖拽发射、弹弓小鸟命中不换鸟、心算出现负数、跳一跳蓄力、弹珠台重复触发、接水管无解、关灯无解等问题。"
-          if gh release view v1.3.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload v1.3.0 dist/* --clobber --repo "$GITHUB_REPOSITORY"
+          cp tools/maker.html "dist/OffPlay-1.4.0-maker.html" || true
+          dart run tools/gen_sample_pack.dart "dist/OffPlay-1.4.0-sample.offpack" || true
+          NOTES="OffPlay v1.4.0 内容扩充版：新增 26 款单人游戏 + 10 款双人同屏游戏，共 152 款纯离线小游戏（单人 128 + 双人 24），全部自研 Canvas 实现，无联网、无多人联机。"
+          if gh release view v1.4.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload v1.4.0 dist/* --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create v1.3.0 dist/* --repo "$GITHUB_REPOSITORY" --target main --title "OffPlay v1.3.0" --notes "$NOTES"
+            gh release create v1.4.0 dist/* --repo "$GITHUB_REPOSITORY" --target main --title "OffPlay v1.4.0" --notes "$NOTES"
           fi
