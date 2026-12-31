@@ -197,5 +197,4 @@ const List<SnakeCfg> kSnakeConfigs = [
   SnakeCfg('snake', '贪吃蛇'),
   SnakeCfg('snake_wrap', '穿墙贪吃蛇', wrap: true, hint: '撞墙会从对面穿出来，方向键与滑动均可操作'),
   SnakeCfg('snake_fast', '极速贪吃蛇', startMs: 100, minMs: 45, hint: '速度飞快，考验反应！'),
-  SnakeCfg('snake_maze', '迷宫贪吃蛇', maze: true, startMs: 150, hint: '场上有石块障碍，别撞上去'),
 ];

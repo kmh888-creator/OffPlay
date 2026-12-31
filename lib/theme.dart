@@ -1,12 +1,17 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' as cui;
 import 'package:flutter/foundation.dart';
 import 'engine/base.dart';
 
 /// 应用外观风格。
-/// Android：classic（默认）/ m3 / miuix；iOS：classic（默认）/ ios18。
-enum AppStyle { classic, m3, miuix, ios18 }
+/// Android：classic（默认）/ m3；iOS：classic（默认）/ ios18。
+/// v1.8 起不再自绘“高仿”界面：
+///  · m3 全部使用官方 Material 3 组件（SearchBar / ChoiceChip / Card.filled / SegmentedButton …）
+///  · ios18 全部使用真正的 Cupertino 组件（CupertinoSliverNavigationBar / CupertinoListSection …）
+///  · 原来自绘仿 MIUI X 的 miuix 风格没有官方组件可用，已移除（旧配置自动回落默认风格）
+enum AppStyle { classic, m3, ios18 }
 
-const List<AppStyle> kAndroidStyles = [AppStyle.classic, AppStyle.m3, AppStyle.miuix];
+const List<AppStyle> kAndroidStyles = [AppStyle.classic, AppStyle.m3];
 const List<AppStyle> kIosStyles = [AppStyle.classic, AppStyle.ios18];
 
 String styleLabel(AppStyle s) {
@@ -15,8 +20,6 @@ String styleLabel(AppStyle s) {
       return '默认风格';
     case AppStyle.m3:
       return 'Material 3';
-    case AppStyle.miuix:
-      return 'MIUI X';
     case AppStyle.ios18:
       return 'iOS 18';
   }
@@ -25,13 +28,11 @@ String styleLabel(AppStyle s) {
 String styleDesc(AppStyle s) {
   switch (s) {
     case AppStyle.classic:
-      return '深色夜间风格，离线小游戏原始界面';
+      return 'OffPlay 深色夜间界面，离线小游戏原始风格';
     case AppStyle.m3:
-      return 'Material You，动态配色，可自定义主题色';
-    case AppStyle.miuix:
-      return '小米澎湃 HyperOS 风格，大圆角卡片';
+      return '真正的 Material 3 组件 + Material You 配色，可自定义主题色';
     case AppStyle.ios18:
-      return 'iOS 18 系统 App 同款分组列表风格';
+      return '真正的 iOS 18 系统组件（Cupertino），大标题 + 分组列表';
   }
 }
 
@@ -60,6 +61,8 @@ class AppTheme {
   static bool isIOS = false;
 
   static List<AppStyle> get styles => isIOS ? kIosStyles : kAndroidStyles;
+
+  static bool get isIOSStyle => style.value == AppStyle.ios18;
 
   static Future<void> load() async {
     isIOS = defaultTargetPlatform == TargetPlatform.iOS;
@@ -100,8 +103,6 @@ ThemeData buildTheme(AppStyle s, Color seed) {
       return _classicTheme();
     case AppStyle.m3:
       return _m3Theme(seed);
-    case AppStyle.miuix:
-      return _miuixTheme();
     case AppStyle.ios18:
       return _iosTheme();
   }
@@ -118,6 +119,7 @@ ThemeData _classicTheme() {
   );
 }
 
+/// 真正的 Material 3 主题：ColorScheme.fromSeed（Material You 配色算法）+ 官方组件默认 M3 外观。
 ThemeData _m3Theme(Color seed) {
   final scheme = ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.light);
   return ThemeData(
@@ -126,56 +128,61 @@ ThemeData _m3Theme(Color seed) {
     scaffoldBackgroundColor: scheme.surface,
     cardColor: scheme.surfaceContainerLow,
     appBarTheme: AppBarTheme(backgroundColor: scheme.surface, surfaceTintColor: Colors.transparent, foregroundColor: scheme.onSurface, elevation: 0, scrolledUnderElevation: 0),
-    chipTheme: ChipThemeData(
-      shape: const StadiumBorder(),
-      side: BorderSide.none,
-      backgroundColor: scheme.surfaceContainerHigh,
-      selectedColor: scheme.primary,
-      labelStyle: TextStyle(color: scheme.onSurfaceVariant),
-      secondaryLabelStyle: TextStyle(color: scheme.onPrimary),
-    ),
-    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(shape: const StadiumBorder())),
   );
 }
 
-ThemeData _miuixTheme() {
-  const accent = Color(0xFF3482FF);
-  final base = ColorScheme.fromSeed(seedColor: accent, brightness: Brightness.light);
-  final scheme = base.copyWith(primary: accent, onPrimary: Colors.white, surface: const Color(0xFFF3F4F6), onSurface: const Color(0xFF1A1A1A), surfaceContainerLow: Colors.white, surfaceContainerHigh: const Color(0xFFECEFF3));
-  return ThemeData(
-    useMaterial3: true,
-    colorScheme: scheme,
-    scaffoldBackgroundColor: const Color(0xFFF3F4F6),
-    cardColor: Colors.white,
-    splashFactory: NoSplash.splashFactory,
-    appBarTheme: const AppBarTheme(backgroundColor: Color(0xFFF3F4F6), surfaceTintColor: Colors.transparent, foregroundColor: Color(0xFF1A1A1A), elevation: 0, scrolledUnderElevation: 0, centerTitle: true, titleTextStyle: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Color(0xFF1A1A1A))),
-    chipTheme: ChipThemeData(
-      shape: const StadiumBorder(),
-      side: BorderSide.none,
-      backgroundColor: Colors.white,
-      selectedColor: accent,
-      labelStyle: const TextStyle(color: Color(0xFF4B4B4B), fontSize: 13, fontWeight: FontWeight.w500),
-      secondaryLabelStyle: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
-    ),
-    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: accent, shape: const StadiumBorder())),
-    switchTheme: SwitchThemeData(
-      trackColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? accent : const Color(0xFFD5D8DE)),
-      thumbColor: WidgetStateProperty.all(Colors.white),
-    ),
-  );
-}
-
+/// iOS 18 风格下，Material 小游戏页面（关卡内 UI）用克制的中性主题；主页/设置全部由真正的 Cupertino 组件构成。
 ThemeData _iosTheme() {
   const accent = Color(0xFF007AFF);
   final base = ColorScheme.fromSeed(seedColor: accent, brightness: Brightness.light);
-  final scheme = base.copyWith(primary: accent, onPrimary: Colors.white, surface: const Color(0xFFF2F2F7), onSurface: const Color(0xFF1C1C1E), surfaceContainerLow: Colors.white, surfaceContainerHigh: const Color(0xFFE9E9EE));
+  final scheme = base.copyWith(primary: accent, onPrimary: Colors.white, surface: const Color(0xFFF2F2F7), onSurface: const Color(0xFF1C1C1E));
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: const Color(0xFFF2F2F7),
-    cardColor: Colors.white,
     splashFactory: NoSplash.splashFactory,
-    appBarTheme: const AppBarTheme(backgroundColor: Color(0xFFF2F2F7), surfaceTintColor: Colors.transparent, foregroundColor: Color(0xFF1C1C1E), elevation: 0, scrolledUnderElevation: 0, titleTextStyle: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Color(0xFF1C1C1E))),
-    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: accent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)))),
+  );
+}
+
+/// 真正的 iOS 18 Cupertino 主题（系统蓝 + 系统分组背景）。
+cui.CupertinoThemeData buildCupertinoTheme() {
+  return const cui.CupertinoThemeData(
+    brightness: Brightness.light,
+    primaryColor: cui.CupertinoColors.systemBlue,
+    scaffoldBackgroundColor: cui.CupertinoColors.systemGroupedBackground,
+    barBackgroundColor: cui.CupertinoColors.systemGroupedBackground,
+    textTheme: cui.CupertinoTextThemeData(
+      navLargeTitleTextStyle: TextStyle(fontSize: 34, fontWeight: FontWeight.w700, color: cui.CupertinoColors.label),
+      navTitleTextStyle: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: cui.CupertinoColors.label),
+    ),
+  );
+}
+
+/// iOS 18 风格下用真正的 Cupertino 页面转场（支持左缘右滑返回），其余风格用 Material 转场。
+PageRoute<T> appRoute<T>(WidgetBuilder b) {
+  if (AppTheme.isIOSStyle) {
+    return cui.CupertinoPageRoute<T>(builder: b);
+  }
+  return MaterialPageRoute<T>(builder: b);
+}
+
+/// 统一的页面外壳：iOS 18 风格用真正的 CupertinoPageScaffold + 导航栏，其余用 Material Scaffold + AppBar。
+Widget styleScaffold(BuildContext context, {required String title, required Widget body, Widget? trailing, Color? backgroundColor}) {
+  if (AppTheme.isIOSStyle) {
+    return cui.CupertinoPageScaffold(
+      backgroundColor: backgroundColor ?? cui.CupertinoColors.systemGroupedBackground,
+      navigationBar: cui.CupertinoNavigationBar(
+        middle: Text(title),
+        trailing: trailing,
+        backgroundColor: backgroundColor ?? cui.CupertinoColors.systemGroupedBackground,
+        border: null,
+      ),
+      child: body,
+    );
+  }
+  return Scaffold(
+    backgroundColor: backgroundColor,
+    appBar: AppBar(title: Text(title), actions: trailing == null ? null : [trailing]),
+    body: body,
   );
 }

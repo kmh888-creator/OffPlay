@@ -10,6 +10,7 @@ import 'thirdparty/pack.dart';
 import 'thirdparty/script_game.dart';
 import 'thirdparty/tp_samples.dart';
 import 'thirdparty/tp_store.dart';
+import 'theme.dart';
 
 const String kMakerGithubUrl = 'https://github.com/kmh888-creator/OffPlay/blob/main/tools/maker.html';
 
@@ -143,9 +144,7 @@ class _ThirdPartyPageState extends State<ThirdPartyPage> {
     final th = Theme.of(context);
     final cs = th.colorScheme;
     final fg = cs.onSurface;
-    return Scaffold(
-      appBar: AppBar(title: const Text('第三方游戏')),
-      body: ValueListenableBuilder<List<ThirdPartyGame>>(
+    return styleScaffold(context, title: '第三方游戏', body: ValueListenableBuilder<List<ThirdPartyGame>>(
         valueListenable: TpStore.games,
         builder: (context, games, _) {
           return ListView(
@@ -190,7 +189,7 @@ class _ThirdPartyPageState extends State<ThirdPartyPage> {
                         children: [
                           Expanded(
                             child: OutlinedButton.icon(
-                              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ScriptDocPage())),
+                              onPressed: () => Navigator.of(context).push(appRoute((_) => const ScriptDocPage())),
                               icon: const Icon(Icons.menu_book_rounded, size: 18),
                               label: const Text('脚本说明 / 制作器'),
                             ),
@@ -245,7 +244,7 @@ class _ThirdPartyPageState extends State<ThirdPartyPage> {
                               Icon(Icons.chevron_right_rounded, color: fg.withValues(alpha: 0.4)),
                             ],
                           ),
-                          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ScriptGame(games[i]))),
+                          onTap: () => Navigator.of(context).push(appRoute((_) => ScriptGame(games[i]))),
                         ),
                       ],
                     ],
@@ -318,9 +317,7 @@ class _ExportPageState extends State<ExportPage> {
     final th = Theme.of(context);
     final cs = th.colorScheme;
     final fg = cs.onSurface;
-    return Scaffold(
-      appBar: AppBar(title: const Text('导出游戏')),
-      body: ValueListenableBuilder<List<ThirdPartyGame>>(
+    return styleScaffold(context, title: '导出游戏', body: ValueListenableBuilder<List<ThirdPartyGame>>(
         valueListenable: TpStore.games,
         builder: (context, games, _) {
           final selCount = games.where((g) => _selected.contains(g.id)).length;
@@ -497,8 +494,9 @@ class ScriptDocPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = Theme.of(context).colorScheme.onSurface;
-    return Scaffold(
-      appBar: AppBar(title: const Text('脚本说明 / 制作器')),
+    return styleScaffold(
+      context,
+      title: '脚本说明 / 制作器',
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
         children: [

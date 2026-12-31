@@ -398,6 +398,5 @@ class _TetrisState extends ArcadeState<TetrisGame> {
 const List<TetrisCfg> kTetrisConfigs = [
   TetrisCfg('tetris', '俄罗斯方块', hint: '左右滑动移动，点按旋转，下滑加速，快速下滑直落'),
   TetrisCfg('tetris_fast', '极速俄罗斯', hint: '下落速度大幅加快，考验瞬间判断', speedFactor: 2.4, startLines: 20),
-  TetrisCfg('tetris_mini', '迷你俄罗斯', hint: '8×14 小棋盘，容错率更低', cols: 8, rows: 14, speedFactor: 1.3),
   TetrisCfg('tetris_bomb', '垃圾行俄罗斯', hint: '每 12 秒底部会涌入一行带缺口的垃圾方块', garbage: true),
 ];

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' as cui;
 import 'engine/base.dart';
 import 'catalog.dart';
 import 'theme.dart';
@@ -47,14 +48,21 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   String cat = '全部';
   String query = '';
+  final SearchController _searchCtl = SearchController();
+
+  @override
+  void dispose() {
+    _searchCtl.dispose();
+    super.dispose();
+  }
 
   Future<void> _open(GameEntry g) async {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => g.build()));
+    await Navigator.of(context).push(appRoute((_) => g.build()));
     if (mounted) setState(() {});
   }
 
   Future<void> _openSettings() async {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsPage()));
+    await Navigator.of(context).push(appRoute((_) => const SettingsPage()));
     if (mounted) setState(() {});
   }
 
@@ -80,17 +88,15 @@ class _HomePageState extends State<HomePage> {
             return _classic(context, dual, all, cats, activeCat, list);
           case AppStyle.m3:
             return _m3(context, dual, all, cats, activeCat, list);
-          case AppStyle.miuix:
-            return _miuix(context, dual, all, cats, activeCat, list);
           case AppStyle.ios18:
-            return _ios(context, dual, all, cats, activeCat, list);
+            return _ios(context, dual, all, activeCat, list);
         }
       },
     ),
     );
   }
 
-  // ============================ 默认（深色）风格 ============================
+  // ============================ 默认（深色）风格：OffPlay 自有界面 ============================
   Widget _classic(BuildContext context, bool dual, List<GameEntry> all, List<String> cats, String activeCat, List<GameEntry> list) {
     return Scaffold(
       appBar: AppBar(
@@ -168,162 +174,95 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // ============================ Material 3 风格 ============================
+  // ============================ Material 3 风格：真正的 M3 组件 ============================
+  // SliverAppBar.large / SearchBar / ChoiceChip / SliverGrid + Card.filled / IconButton.filledTonal
   Widget _m3(BuildContext context, bool dual, List<GameEntry> all, List<String> cats, String activeCat, List<GameEntry> list) {
     final cs = Theme.of(context).colorScheme;
-    final tones = [cs.primaryContainer, cs.secondaryContainer, cs.tertiaryContainer, cs.surfaceContainerHigh];
+    final tones = [cs.primaryContainer, cs.secondaryContainer, cs.tertiaryContainer, cs.surfaceContainerHighest];
     final onTones = [cs.onPrimaryContainer, cs.onSecondaryContainer, cs.onTertiaryContainer, cs.onSurface];
     return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('OffPlay', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-            Text(dual ? '双人模式 · ${all.length} 款同屏对战' : '离线小游戏 · ${all.length} 款', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
-          ],
-        ),
-        toolbarHeight: 60,
-        actions: [IconButton(tooltip: '设置', icon: const Icon(Icons.settings_outlined), onPressed: _openSettings)],
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: TextField(
-              onChanged: (v) => setState(() => query = v.trim()),
-              decoration: InputDecoration(
-                isDense: true,
+      body: CustomScrollView(
+        slivers: [
+          SliverAppBar.large(
+            title: const Text('OffPlay'),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: IconButton.filledTonal(tooltip: '设置', icon: const Icon(Icons.settings_outlined), onPressed: _openSettings),
+              ),
+            ],
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              child: SearchBar(
+                controller: _searchCtl,
                 hintText: '搜索 ${all.length} 款游戏',
-                prefixIcon: const Icon(Icons.search),
-                filled: true,
-                fillColor: cs.surfaceContainerHigh,
-                contentPadding: const EdgeInsets.symmetric(vertical: 13),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(26), borderSide: BorderSide.none),
+                leading: const Icon(Icons.search),
+                elevation: const WidgetStatePropertyAll(0),
+                onChanged: (v) => setState(() => query = v.trim()),
               ),
             ),
           ),
-          _chipRow(cats, activeCat, (c) => setState(() => cat = c), selectedColor: cs.primary, bg: cs.surfaceContainerHigh, fg: cs.onSurfaceVariant, fgSel: cs.onPrimary, padH: 6, radius: 20),
-          const SizedBox(height: 4),
-          Expanded(
-            child: GridView.builder(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 24),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 12, crossAxisSpacing: 12, mainAxisExtent: 132),
-              itemCount: list.length,
-              itemBuilder: (ctx, i) {
-                final g = list[i];
-                final best = AppState.best(g.id);
-                final t = i % tones.length;
-                final fg = onTones[t];
-                return Material(
-                  color: tones[t],
-                  borderRadius: BorderRadius.circular(24),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () => _open(g),
-                    child: Padding(
-                      padding: const EdgeInsets.all(10),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 46,
-                            height: 46,
-                            decoration: BoxDecoration(color: fg.withValues(alpha: 0.10), shape: BoxShape.circle),
-                            alignment: Alignment.center,
-                            child: Text(g.icon, style: const TextStyle(fontSize: 26)),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(g.name, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg)),
-                          const SizedBox(height: 3),
-                          Text(best > 0 ? '最高 $best' : g.cat, style: TextStyle(fontSize: 10, color: fg.withValues(alpha: 0.65))),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 2),
+              child: Text(
+                dual ? '双人模式 · ${all.length} 款同屏对战' : '单人模式 · ${all.length} 款离线小游戏',
+                style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
+              ),
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  // ============================ MIUI X（HyperOS）风格 ============================
-  Widget _miuix(BuildContext context, bool dual, List<GameEntry> all, List<String> cats, String activeCat, List<GameEntry> list) {
-    const accent = Color(0xFF3482FF);
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 10, 14, 4),
-              child: Row(
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: 52,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('OffPlay', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A), letterSpacing: -0.5)),
-                        const SizedBox(height: 2),
-                        Text(dual ? '双人模式 · ${all.length} 款同屏对战' : '离线小游戏 · ${all.length} 款 · 纯本地', style: const TextStyle(fontSize: 12.5, color: Color(0xFF8A8F99))),
-                      ],
+                  for (final c in cats)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Center(
+                        child: ChoiceChip(
+                          label: Text(c),
+                          selected: c == activeCat,
+                          onSelected: (_) => setState(() => cat = c),
+                        ),
+                      ),
                     ),
-                  ),
-                  GestureDetector(
-                    onTap: _openSettings,
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                      child: const Icon(Icons.settings_outlined, color: Color(0xFF3C3F45), size: 22),
-                    ),
-                  ),
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-              child: TextField(
-                onChanged: (v) => setState(() => query = v.trim()),
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintText: '搜索 ${all.length} 款游戏',
-                  hintStyle: const TextStyle(color: Color(0xFF9AA0A8)),
-                  prefixIcon: const Icon(Icons.search, color: Color(0xFF9AA0A8)),
-                  filled: true,
-                  fillColor: Colors.white,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
-                ),
-              ),
-            ),
-            _chipRow(cats, activeCat, (c) => setState(() => cat = c), selectedColor: accent, bg: Colors.white, fg: const Color(0xFF4B4B4B), fgSel: Colors.white, padH: 6, radius: 18),
-            const SizedBox(height: 4),
-            Expanded(
-              child: GridView.builder(
-                padding: const EdgeInsets.fromLTRB(14, 8, 14, 24),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 10, crossAxisSpacing: 10, mainAxisExtent: 122),
-                itemCount: list.length,
-                itemBuilder: (ctx, i) {
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
+            sliver: SliverGrid(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 12, crossAxisSpacing: 12, mainAxisExtent: 132),
+              delegate: SliverChildBuilderDelegate(
+                childCount: list.length,
+                (ctx, i) {
                   final g = list[i];
                   final best = AppState.best(g.id);
-                  return Material(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
+                  final t = i % tones.length;
+                  final fg = onTones[t];
+                  return Card.filled(
+                    margin: EdgeInsets.zero,
+                    color: tones[t],
                     clipBehavior: Clip.antiAlias,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                     child: InkWell(
                       onTap: () => _open(g),
                       child: Padding(
-                        padding: const EdgeInsets.all(8),
+                        padding: const EdgeInsets.all(10),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Text(g.icon, style: const TextStyle(fontSize: 32)),
+                            CircleAvatar(backgroundColor: fg.withValues(alpha: 0.10), radius: 23, child: Text(g.icon, style: const TextStyle(fontSize: 24))),
                             const SizedBox(height: 8),
-                            Text(g.name, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF1A1A1A))),
+                            Text(g.name, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg)),
                             const SizedBox(height: 3),
-                            Text(best > 0 ? '最高 $best' : g.cat, style: TextStyle(fontSize: 10.5, color: best > 0 ? accent : const Color(0xFF9AA0A8), fontWeight: best > 0 ? FontWeight.w600 : FontWeight.normal)),
+                            Text(best > 0 ? '最高 $best' : g.cat, style: TextStyle(fontSize: 10, color: fg.withValues(alpha: 0.7))),
                           ],
                         ),
                       ),
@@ -332,17 +271,16 @@ class _HomePageState extends State<HomePage> {
                 },
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
-  // ============================ iOS 18 系统 App 风格 ============================
-  Widget _ios(BuildContext context, bool dual, List<GameEntry> all, List<String> cats, String activeCat, List<GameEntry> list) {
-    const accent = Color(0xFF007AFF);
-    const label = Color(0xFF1C1C1E);
-    const secondary = Color(0xFF8E8E93);
+  // ============================ iOS 18 风格：真正的 Cupertino 组件 ============================
+  // CupertinoPageScaffold / CupertinoSliverNavigationBar(大标题) / CupertinoSearchTextField /
+  // CupertinoListSection.insetGrouped + CupertinoListTile（系统分组列表）
+  Widget _ios(BuildContext context, bool dual, List<GameEntry> all, String activeCat, List<GameEntry> list) {
     final order = <String>[];
     final groups = <String, List<GameEntry>>{};
     for (final g in list) {
@@ -352,86 +290,64 @@ class _HomePageState extends State<HomePage> {
       }
       groups[g.cat]!.add(g);
     }
-
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 6, 12, 0),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('游戏', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: label)),
-                        const SizedBox(height: 2),
-                        Text(dual ? '双人模式 · ${all.length} 款同屏对战' : '单人模式 · ${all.length} 款离线小游戏', style: const TextStyle(fontSize: 13, color: secondary)),
-                      ],
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: _openSettings,
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      margin: const EdgeInsets.only(top: 6),
-                      decoration: BoxDecoration(color: accent.withValues(alpha: 0.12), shape: BoxShape.circle),
-                      child: const Icon(Icons.settings_rounded, color: accent, size: 21),
-                    ),
-                  ),
-                ],
+    final secondary = cui.CupertinoColors.secondaryLabel.resolveFrom(context);
+    return cui.CupertinoTheme(
+      data: buildCupertinoTheme(),
+      child: cui.CupertinoPageScaffold(
+        backgroundColor: cui.CupertinoColors.systemGroupedBackground,
+        child: CustomScrollView(
+          slivers: [
+            cui.CupertinoSliverNavigationBar(
+              largeTitle: const Text('游戏'),
+              trailing: cui.CupertinoButton(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(44, 44),
+                onPressed: _openSettings,
+                child: const Icon(cui.CupertinoIcons.gear_alt_fill, size: 26),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-              child: TextField(
-                onChanged: (v) => setState(() => query = v.trim()),
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintText: '搜索',
-                  hintStyle: const TextStyle(color: secondary),
-                  prefixIcon: const Icon(Icons.search_rounded, color: secondary),
-                  filled: true,
-                  fillColor: const Color(0xFFE3E3E8),
-                  contentPadding: const EdgeInsets.symmetric(vertical: 11),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
-                ),
-              ),
-            ),
-            _chipRow(cats, activeCat, (c) => setState(() => cat = c), selectedColor: accent, bg: const Color(0xFFE3E3E8), fg: label, fgSel: Colors.white, padH: 4, radius: 16),
-            const SizedBox(height: 4),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
-                children: [
-                  for (final c in order) ...[
+            cui.SliverSafeArea(
+              top: false,
+              sliver: SliverPadding(
+                padding: const EdgeInsets.only(bottom: 28),
+                sliver: SliverList.list(
+                  children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 14, 4, 7),
-                      child: Text('${c.toUpperCase()}（${groups[c]!.length}）', style: const TextStyle(fontSize: 13, color: secondary, fontWeight: FontWeight.w500)),
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                      child: cui.CupertinoSearchTextField(
+                        placeholder: '搜索 ${all.length} 款游戏',
+                        onChanged: (v) => setState(() => query = v.trim()),
+                      ),
                     ),
-                    Container(
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-                      clipBehavior: Clip.antiAlias,
-                      child: Column(
-                        children: [
-                          for (int i = 0; i < groups[c]!.length; i++) ...[
-                            if (i > 0) Padding(padding: const EdgeInsets.only(left: 64), child: Container(height: 0.6, color: const Color(0xFFE5E5EA))),
-                            _iosRow(groups[c]![i], label, secondary, accent),
-                          ],
-                        ],
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(32, 10, 32, 0),
+                      child: Text(
+                        dual ? '双人模式 · ${all.length} 款同屏对战' : '单人模式 · ${all.length} 款离线小游戏',
+                        style: TextStyle(fontSize: 13, color: secondary),
+                      ),
+                    ),
+                    for (final c in order)
+                      cui.CupertinoListSection.insetGrouped(
+                        margin: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                        backgroundColor: cui.CupertinoColors.systemGroupedBackground,
+                        header: Padding(
+                          padding: const EdgeInsets.only(left: 15, bottom: 7),
+                          child: Text('$c（${groups[c]!.length}）', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: secondary)),
+                        ),
+                        children: [for (final g in groups[c]!) _iosTile(g, context)],
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(32, 22, 32, 0),
+                      child: Center(
+                        child: Text(
+                          dual ? '双人模式仅显示适合两人同屏的 $kTwoPlayerCount 款游戏' : '共 ${all.length} 款离线小游戏 · 全部本地运行',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 12, color: secondary),
+                        ),
                       ),
                     ),
                   ],
-                  Padding(
-                    padding: const EdgeInsets.only(top: 22),
-                    child: Center(
-                      child: Text(dual ? '双人模式仅显示适合两人同屏的 $kTwoPlayerCount 款游戏' : '共 ${all.length} 款离线小游戏 · 全部本地运行', style: const TextStyle(fontSize: 12, color: secondary)),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ],
@@ -440,36 +356,20 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _iosRow(GameEntry g, Color label, Color secondary, Color accent) {
+  Widget _iosTile(GameEntry g, BuildContext context) {
     final best = AppState.best(g.id);
-    return InkWell(
+    return cui.CupertinoListTile(
+      leading: Text(g.icon, style: const TextStyle(fontSize: 24)),
+      title: Text(g.name),
+      subtitle: Text(g.desc, maxLines: 1, overflow: TextOverflow.ellipsis),
+      trailing: best > 0
+          ? Text('最高 $best', style: TextStyle(fontSize: 13, color: cui.CupertinoColors.secondaryLabel.resolveFrom(context)))
+          : const cui.CupertinoListTileChevron(),
       onTap: () => _open(g),
-      child: SizedBox(
-        height: 54,
-        child: Row(
-          children: [
-            const SizedBox(width: 12),
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(color: accent.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(9)),
-              alignment: Alignment.center,
-              child: Text(g.icon, style: const TextStyle(fontSize: 20)),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, color: label)),
-            ),
-            if (best > 0) Padding(padding: const EdgeInsets.only(right: 8), child: Text('最高 $best', style: TextStyle(fontSize: 13, color: secondary))),
-            const Icon(Icons.chevron_right_rounded, color: Color(0xFFC7C7CC), size: 22),
-            const SizedBox(width: 8),
-          ],
-        ),
-      ),
     );
   }
 
-  // ============================ 通用分类胶囊 ============================
+  // ============================ 默认风格用：通用分类胶囊 ============================
   Widget _chipRow(List<String> cats, String activeCat, void Function(String) onTap,
       {required Color selectedColor, required Color bg, required Color fg, required Color fgSel, double padH = 12, double radius = 18}) {
     return SizedBox(

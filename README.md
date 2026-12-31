@@ -12,6 +12,7 @@
 | **v1.5.0** | **图标更新：全新 App 图标（参照 iOS 18 自带应用简约风格）—— 天蓝→宝石蓝对角渐变 + 居中 2×2 白色圆角方块；Android 补齐自适应图标（前景/背景分层 + anydpi-v26），生成脚本 `tools/make_icon.py`** |
 | **v1.6.0** | **开发者工具版：设置新增「开发者」页（可打开打包器）；Android 打包器独立成隐藏 APK（`com.kmh.offplay.packager`，无桌面入口，只能从 OffPlay 拉起，内嵌图文教程 + 3 模板 + 试玩 + 导出 `.offpack`）；Android 交付改为 **XAPK（OffPlay + 打包器两 APK）+ 自研 OffPlay Installer APK**（打开即自动安装、分块写入显示进度、装完自动卸载自己）；iOS 端打包器直接内置（`lib/packager_page.dart`，4 张教程插画 + 模板 + 试玩 + 导出）；`tools/maker.html` 同步加入新手图文教程、3 个模板与原生保存桥** |
 | **v1.7.0** | **六轮 bug 排查修复版：修复 Doodle Jump 平台碰撞坐标混用（镜头移动后“在平台下方凭空弹起”）、螺旋跳跃缺口相位跳变、冰面滑行兜底关卡宝石不可达、麻将消消乐随机死局、连连看开局/洗牌死局、倒水排序不可解牌面、OffScript 递归上限失效、设置页游戏数量常量过期、窄屏(320dp)首页与俄罗斯方块按钮溢出等 14 项问题；新增 `audit_v17_test`（目录/ID 一致性）与 `narrow_v17_test`（320×568 窄屏布局回归）两套回归测试，测试总数 525 项** |
+| **v1.8.0** | **真风格 + 精简变种版：① Android「Material 3」改为真正的 Material 3 组件（SliverAppBar.large / SearchBar / ChoiceChip / Card.filled / ListTile / Divider / SegmentedButton 等，Material You `ColorScheme.fromSeed` 可换主题色），iOS「iOS 18」改为真正的 Cupertino 组件（CupertinoPageScaffold / CupertinoSliverNavigationBar 大标题 / CupertinoSearchTextField / CupertinoListSection.insetGrouped / CupertinoListTile / CupertinoSlidingSegmentedControl / CupertinoPageRoute 右滑返回），不再手绘“高仿”；原自绘仿 MIUI 的 miuix 风格已移除（旧配置自动回落默认风格）；② 精简变种：一款游戏的变种不超过 2 个（每族最多 3 款）—— 合成大西瓜 13→3（标准 / 合成饮料 / 极速）、俄罗斯方块 4→3（去掉迷你）、贪吃蛇 4→3（去掉迷宫）；目录变为 单人 116 + 双人 24 = 140 款；新增 `audit_v18_test` 校验组件类型与变种上限** |
 
 ## v1.2.0：第三方游戏
 
@@ -86,6 +87,22 @@ tools/gen_sample_pack.dart         生成示例 .offpack
 test/thirdparty_test.dart          解释器/打包/示例脚本单测
 test/thirdparty_ui_test.dart       ScriptGame 与三个页面的组件测试
 ```
+
+## v1.8.0：真正的组件风格 · 精简变种
+
+### 1. 把「高仿风格」改成真正的风格
+- **Android · Material 3（真组件）**：首页 = `SliverAppBar.large` 大标题 + `SearchBar` + `ChoiceChip` 分类 + `SliverGrid` + `Card.filled`（M3 色调容器）+ `IconButton.filledTonal`；设置/个性化/模式/关于/开发者 = `Card.filled` + `ListTile` + `Divider` + `SnackBar`；主题色用官方 `ColorScheme.fromSeed`（Material You）生成，可在「个性化」里选 12 个预设色或用色相滑杆自定义。
+- **iOS · iOS 18（真 Cupertino 组件）**：首页 = `CupertinoPageScaffold` + `CupertinoSliverNavigationBar`（大标题「游戏」）+ `CupertinoSearchTextField` + `CupertinoListSection.insetGrouped` / `CupertinoListTile` 分组列表；设置等页面全部是 Cupertino 分组列表，风格切换用 `CupertinoSlidingSegmentedControl`，模式/风格单选用系统蓝色 `check_mark` 勾选，页面转场用 `CupertinoPageRoute`（支持左缘右滑返回）。
+- **移除 miuix**：MIUI X 没有官方 Flutter 组件库可用，之前的「MIUI X」是自绘高仿，本次直接下掉；旧版本如果保存过 miuix 配置，启动时自动回落到默认风格。Android 现在是「默认风格 / Material 3」，iOS 是「默认风格 / iOS 18」。
+
+### 2. 变种精简（一款游戏变种 ≤ 2）
+| 家族 | 之前 | 现在 |
+| --- | --- | --- |
+| 合成大西瓜 | 13 款（标准 + 合成饮料/动物/甜品/星球/表情/蔬菜/海洋/宝石/运动/怪兽/花园/极速） | **3 款**：合成大西瓜（标准）、合成饮料、合成大西瓜·极速 |
+| 俄罗斯方块 | 4 款（标准/极速/迷你/垃圾行） | **3 款**：俄罗斯方块、极速俄罗斯、垃圾行俄罗斯（去掉迷你俄罗斯） |
+| 贪吃蛇 | 4 款（标准/穿墙/极速/迷宫） | **3 款**：贪吃蛇、穿墙贪吃蛇、极速贪吃蛇（去掉迷宫贪吃蛇） |
+
+其余家族原本就是 ≤3 款（原版 + 至多 2 个变种），保持不变。删除后目录：**单人 116 款 + 双人 24 款 = 140 款**。
 
 ## v1.7.0：六轮 bug 排查修复
 
