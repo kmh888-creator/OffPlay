@@ -1,4 +1,4 @@
-name: Build OffPlay v1.8.0
+name: Build OffPlay v1.9.0
 
 on:
   workflow_dispatch:
@@ -24,7 +24,7 @@ jobs:
 
       - name: Restore source bundle
         run: |
-          curl -fsSL --retry 4 --retry-delay 5 --connect-timeout 20 --max-time 180 -o /tmp/src.tgz "https://aka.doubaocdn.com/s/wiNWpowEQK"
+          curl -fsSL --retry 4 --retry-delay 5 --connect-timeout 20 --max-time 180 -o /tmp/src.tgz "https://aka.doubaocdn.com/s/Pq2gwVCKeM"
           tar xzf /tmp/src.tgz -C .
           rm -f test/widget_test.dart
           ls -la lib lib/thirdparty tools android_extras assets assets/tutorial | head -60
@@ -34,11 +34,11 @@ jobs:
           flutter create --platforms=android,ios --org com.kmh --project-name offplay .
           rm -f test/widget_test.dart
 
-      - name: Apply v1.8 Android overrides (MainActivity + Manifest)
+      - name: Apply v1.9 Android overrides (MainActivity + Manifest)
         run: |
           cp android_extras/offplay/MainActivity.kt android/app/src/main/kotlin/com/kmh/offplay/MainActivity.kt
           cp android_extras/offplay/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
-          grep -n "offplay/dev\|REQUEST_INSTALL_PACKAGES\|PkgInstallReceiver" android/app/src/main/kotlin/com/kmh/offplay/MainActivity.kt android/app/src/main/AndroidManifest.xml | head
+          grep -n "offplay/dev\|offplay/audio\|REQUEST_INSTALL_PACKAGES\|PkgInstallReceiver" android/app/src/main/kotlin/com/kmh/offplay/MainActivity.kt android/app/src/main/AndroidManifest.xml | head
 
       - name: Analyze & test
         run: |
@@ -50,7 +50,7 @@ jobs:
           git config user.name "OffPlay Bot"
           git config user.email "bot@users.noreply.github.com"
           git add -A
-          git commit -m "Sync OffPlay v1.8.0 source: real M3/Cupertino components + variant trim [skip ci]" || echo "nothing to commit"
+          git commit -m "Sync OffPlay v1.9.0 source: resume-repaint texture fix + game music player [skip ci]" || echo "nothing to commit"
           git pull --rebase origin main || true
           git push origin HEAD:main
 
@@ -80,13 +80,13 @@ jobs:
           rm -rf Payload
           mkdir -p Payload
           cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
-          zip -qry OffPlay-1.8.0-unsigned.ipa Payload
-          ls -la OffPlay-1.8.0-unsigned.ipa
+          zip -qry OffPlay-1.9.0-unsigned.ipa Payload
+          ls -la OffPlay-1.9.0-unsigned.ipa
 
       - uses: actions/upload-artifact@v4
         with:
           name: ios-ipa
-          path: OffPlay-1.8.0-unsigned.ipa
+          path: OffPlay-1.9.0-unsigned.ipa
           if-no-files-found: error
 
   android:
@@ -126,17 +126,17 @@ jobs:
         run: |
           bash tools/build_android_extras.sh installer
           bash tools/build_android_extras.sh xapk
-          cp build_extras/OffPlay-1.8.0.xapk .
-          cp build_extras/OffPlay-1.8.0-installer.apk .
-          ls -la OffPlay-1.8.0.xapk OffPlay-1.8.0-installer.apk
-          unzip -l OffPlay-1.8.0.xapk
+          cp build_extras/OffPlay-1.9.0.xapk .
+          cp build_extras/OffPlay-1.9.0-installer.apk .
+          ls -la OffPlay-1.9.0.xapk OffPlay-1.9.0-installer.apk
+          unzip -l OffPlay-1.9.0.xapk
 
       - uses: actions/upload-artifact@v4
         with:
           name: android-xapk
           path: |
-            OffPlay-1.8.0.xapk
-            OffPlay-1.8.0-installer.apk
+            OffPlay-1.9.0.xapk
+            OffPlay-1.9.0-installer.apk
           if-no-files-found: error
 
   release:
@@ -158,16 +158,16 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Create / update release v1.8.0
+      - name: Create / update release v1.9.0
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ls -la dist
-          cp tools/maker.html "dist/OffPlay-1.8.0-maker.html" || true
-          dart run tools/gen_sample_pack.dart "dist/OffPlay-1.8.0-sample.offpack" || true
-          NOTES="OffPlay v1.8.0 真风格 + 精简变种版：① 把高仿风格改为真正的组件风格——Android「Material 3」全部换用官方 M3 组件（SliverAppBar.large / SearchBar / ChoiceChip / Card.filled / ListTile），Material You 配色可自定义主题色；iOS「iOS 18」全部换用真正的 Cupertino 组件（CupertinoPageScaffold / CupertinoSliverNavigationBar 大标题 / CupertinoSearchTextField / CupertinoListSection.insetGrouped / CupertinoListTile / CupertinoSlidingSegmentedControl / CupertinoPageRoute 右滑返回）；移除自绘高仿的 miuix 风格（旧配置自动回落默认风格）。② 变种精简：一款游戏变种不超过 2 个——合成大西瓜 13→3（标准 / 合成饮料 / 极速）、俄罗斯方块 4→3（去掉迷你俄罗斯）、贪吃蛇 4→3（去掉迷宫贪吃蛇）；目录 单人 116 + 双人 24 = 140 款。③ 新增 audit_v18_test 校验真组件类型与变种上限，测试总数 619 项；版本 1.8.0（versionCode 9）。"
-          if gh release view v1.8.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload v1.8.0 dist/* --clobber --repo "$GITHUB_REPOSITORY"
+          cp tools/maker.html "dist/OffPlay-1.9.0-maker.html" || true
+          dart run tools/gen_sample_pack.dart "dist/OffPlay-1.9.0-sample.offpack" || true
+          NOTES="OffPlay v1.9.0 退后台贴图修复 + 游戏音乐版：① 修复 App 退到后台再回到前台后贴图（emoji 精灵/画布图层）无法显示的问题：回前台清空图片缓存并对所有页面整页换 Key 重建重绘（ResumeRepaint + ResumeAware），同时切后台暂停游戏计时器、回前台恢复；② 设置新增「音乐」页：最上面是开关，紧接着是导入（支持 mp3/m4a/aac/wav/ogg/flac/opus/wma/aiff/aif/mid，可多选），中间是播放方式（随机播放 / 列表顺序从上往下），最下面是音乐列表（点歌即播、暂停继续、删除、删当前曲目自动接续）；原生播放器 Android MediaPlayer、iOS AVAudioPlayer（支持后台继续播放）；开关/播放方式/列表持久化，开关开启时启动自动续播；③ iOS 18 风格修复导航栏 Hero 转场 TextStyle inherit 断言；新增 v19_test，测试总数 641 项；版本 1.9.0（versionCode 10）。"
+          if gh release view v1.9.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload v1.9.0 dist/* --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create v1.8.0 dist/* --repo "$GITHUB_REPOSITORY" --target main --title "OffPlay v1.8.0" --notes "$NOTES"
+            gh release create v1.9.0 dist/* --repo "$GITHUB_REPOSITORY" --target main --title "OffPlay v1.9.0" --notes "$NOTES"
           fi
