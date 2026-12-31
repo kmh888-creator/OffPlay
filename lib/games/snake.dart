@@ -74,7 +74,8 @@ class _SnakeState extends ArcadeState<SnakeGame> {
   }
 
   void _turn(int d) {
-    if ((d + 2) % 4 == dir) return;
+    if (d == nextDir) return;
+    if ((d + 2) % 4 == nextDir) return;
     nextDir = d;
   }
 

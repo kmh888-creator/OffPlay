@@ -229,14 +229,30 @@ class _BubbleState extends ArcadeState<BubbleGame> {
   Widget play(BuildContext context) {
     return LayoutBuilder(builder: (c, box) {
       final s = math.min(box.maxWidth / W, box.maxHeight / H);
+      final dragging = <int>{};
+      void setAim(Offset local) {
+        final lp = local / s;
+        aim = clampD(math.atan2(lp.dy - shooterY, lp.dx - W / 2), -math.pi * 0.92, -math.pi * 0.08);
+      }
+
       return SizedBox(
         width: W * s,
         height: H * s,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: (d) => _shoot(d.localPosition / s),
-          onPanUpdate: (d) => setState(() => aim = clampD(math.atan2(d.localPosition.dy / s - shooterY, d.localPosition.dx / s - W / 2), -math.pi * 0.92, -math.pi * 0.08)),
-          onPanEnd: (_) => _shoot(Offset(W / 2 + math.cos(aim) * 80, shooterY + math.sin(aim) * 80)),
+        child: MultiTouch(
+          // 按下或拖动可瞄准，松手才发射；直接点按 = 朝点击方向发射
+          onDown: (id, p) {
+            dragging.add(id);
+            setState(() => setAim(p));
+          },
+          onMove: (id, p) {
+            if (!dragging.contains(id)) return;
+            setState(() => setAim(p));
+          },
+          onUp: (id, p) {
+            if (!dragging.remove(id)) return;
+            setAim(p);
+            _shoot(Offset(W / 2 + math.cos(aim) * 120, shooterY + math.sin(aim) * 120));
+          },
           child: CustomPaint(
             size: Size(W * s, H * s),
             painter: Painter2((cv, sz) {

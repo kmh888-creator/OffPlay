@@ -1093,27 +1093,26 @@ class _PipeState extends ArcadeState<PipeGame> {
   }
 
   void _gen(bool scrambled) {
-    type = List.generate(n, (_) => List.generate(n, (_) => rnd.nextInt(2)));
-    rot = List.generate(n, (_) => List.generate(n, (_) => rnd.nextInt(4)));
-    // 保证初始有解：先从连通路径生成，再打乱旋转
-    if (scrambled) {
-      // 生成一个简单蛇形通路
-      for (int r = 0; r < n; r++) {
-        for (int c = 0; c < n; c++) {
-          if (r.isEven) {
-            type[r][c] = c == n - 1 && r != n - 1 ? 1 : 0;
-            rot[r][c] = c == n - 1 && r != n - 1 ? 1 : 0;
-          } else {
-            type[r][c] = c == 0 ? 1 : 0;
-            rot[r][c] = c == 0 ? 2 : 1;
-          }
+    // 先构造一条必定全连通、经过每一格的蛇形通路（每行横向走完，在两端各用一个弯管拐弯向下），
+    // 再把每个格子的旋转换个方向（至少拧 1 次），保证初始有解、且不是已解状态。
+    type = List.generate(n, (_) => List.filled(n, 0));
+    rot = List.generate(n, (_) => List.filled(n, 0));
+    for (int r = 0; r < n; r++) {
+      for (int c = 0; c < n; c++) {
+        int isCorner = 0;
+        int solvedRot = 1; // 直管 rot=1 为横向
+        if (c == 0 && (r == 0 || r.isEven)) {
+          isCorner = 1;
+          solvedRot = 0; // 弯管 上+右
+        } else if (c == 0 && r.isOdd && r < n - 1) {
+          isCorner = 1;
+          solvedRot = 1; // 弯管 右+下
+        } else if (c == n - 1) {
+          isCorner = 1;
+          solvedRot = r.isEven ? 2 : 3; // 偶数列尾 左+下（上一行），奇数行尾 上+左（下一行）
         }
-      }
-      // 打乱
-      for (int r = 0; r < n; r++) {
-        for (int c = 0; c < n; c++) {
-          rot[r][c] = (rot[r][c] + rnd.nextInt(4)) % 4;
-        }
+        type[r][c] = isCorner;
+        rot[r][c] = scrambled ? (solvedRot + 1 + rnd.nextInt(3)) % 4 : solvedRot;
       }
     }
     _flow();

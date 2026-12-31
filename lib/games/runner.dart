@@ -179,7 +179,7 @@ class _TrexState extends ArcadeState<TrexGame> {
   void jump() {
     if (over) return;
     final maxJumps = (widget.cfg.doubleJump || _isNinja) ? 2 : 1;
-    if (jumps < maxJumps && jumpH < 120) {
+    if (jumps < maxJumps) {
       vy = 12.2;
       jumps++;
       ducking = false;
@@ -246,31 +246,35 @@ class _TrexState extends ArcadeState<TrexGame> {
     setState(() {});
   }
 
-  void _down(Offset p, double s) {
-    final lp = p / s;
-    if (lp.dy > GROUND - 20) {
-      ducking = true;
-      if (jumpH > 0) vy = math.min(vy, -6); // 快速下落
-      setState(() {});
-    } else {
-      jump();
-    }
-  }
-
   @override
   Widget play(BuildContext context) {
     return LayoutBuilder(builder: (c, box) {
       final s = math.min(box.maxWidth / W, box.maxHeight / H);
+      final ducks = <int>{};
       return SizedBox(
         width: W * s,
         height: H * s,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: (d) => _down(d.localPosition, s),
-          onTapUp: (_) => setState(() => ducking = false),
-          onTapCancel: () => setState(() => ducking = false),
-          onLongPressStart: (d) => _down(d.localPosition, s),
-          onLongPressEnd: (_) => setState(() => ducking = false),
+        child: MultiTouch(
+          onDown: (id, p) {
+            final lp = p / s;
+            if (lp.dy > GROUND - 20) {
+              // 下半个区域按住 = 蹲下（空中则快速下落），松手恢复
+              ducks.add(id);
+              setState(() {
+                ducking = true;
+                if (jumpH > 0) vy = math.min(vy, -6);
+              });
+            } else {
+              setState(jump);
+            }
+          },
+          onUp: (id, p) {
+            if (ducks.remove(id)) {
+              setState(() {
+                if (ducks.isEmpty) ducking = false;
+              });
+            }
+          },
           child: CustomPaint(
             size: Size(W * s, H * s),
             painter: Painter2((cv, sz) {

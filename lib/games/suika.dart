@@ -202,29 +202,25 @@ class _SuikaState extends ArcadeState<SuikaGame> {
     setState(() {});
   }
 
-  void _pointer(Offset p, double s, bool down) {
-    if (over || paused) return;
-    if (dropping) return;
-    if (down) {
-      holdTier = nextTier;
-      nextTier = rnd.nextInt(widget.cfg.maxStartTier + 1);
-      holding = true;
-      dropping = true;
-      cooldown = 0;
-    }
+  void _down(Offset p, double s) {
+    if (over || paused || cooldown > 0 || holding) return;
+    holdTier = nextTier;
+    nextTier = rnd.nextInt(widget.cfg.maxStartTier + 1);
+    holding = true;
     holdX = clampD(p.dx / s, radius(holdTier), W - radius(holdTier));
   }
 
-  void _release() {
+  void _move(Offset p, double s) {
     if (!holding || over || paused) return;
+    holdX = clampD(p.dx / s, radius(holdTier), W - radius(holdTier));
+  }
+
+  void _up() {
+    if (!holding) return;
     holding = false;
-    dropping = false;
-    if (cooldown > 0) return;
-    final nb = _Body(holdX, 40, radius(holdTier), holdTier);
-    bodies.add(nb);
-    cooldown = 0.45;
-    holdTier = nextTier;
-    nextTier = rnd.nextInt(widget.cfg.maxStartTier + 1);
+    if (over || paused) return;
+    bodies.add(_Body(holdX, 40, radius(holdTier), holdTier));
+    cooldown = 0.35;
   }
 
   @override
@@ -234,12 +230,10 @@ class _SuikaState extends ArcadeState<SuikaGame> {
       return SizedBox(
         width: W * s,
         height: H * s,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onPanDown: (d) => setState(() => _pointer(d.localPosition, s, true)),
-          onPanUpdate: (d) => setState(() => _pointer(d.localPosition, s, false)),
-          onPanEnd: (_) => _release(),
-          onPanCancel: _release,
+        child: MultiTouch(
+          onDown: (id, p) => setState(() => _down(p, s)),
+          onMove: (id, p) => setState(() => _move(p, s)),
+          onUp: (id, p) => setState(_up),
           child: CustomPaint(
             size: Size(W * s, H * s),
             painter: Painter2((cv, sz) {

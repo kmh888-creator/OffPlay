@@ -261,3 +261,25 @@ void dCircle(Canvas c, Offset o, double r, Color col) => c.drawCircle(o, r, pFil
 void dLine(Canvas c, Offset a, Offset b, Color col, double w) => c.drawLine(a, b, pStroke(col, w));
 
 double clampD(double v, double lo, double hi) => v < lo ? lo : (v > hi ? hi : v);
+
+/// 多指触摸容器：Flutter 的 GestureDetector(pan) 只跟踪单指，双人同屏时另一名玩家的手指会被忽略。
+/// 使用 Listener 直接按 pointer id 分发按下 / 移动 / 抬起，支持两名玩家同时操作。
+class MultiTouch extends StatelessWidget {
+  final Widget child;
+  final void Function(int id, Offset local) onDown;
+  final void Function(int id, Offset local)? onMove;
+  final void Function(int id, Offset local)? onUp;
+  const MultiTouch({super.key, required this.child, required this.onDown, this.onMove, this.onUp});
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (e) => onDown(e.pointer, e.localPosition),
+      onPointerMove: (e) => onMove?.call(e.pointer, e.localPosition),
+      onPointerUp: (e) => onUp?.call(e.pointer, e.localPosition),
+      onPointerCancel: (e) => onUp?.call(e.pointer, e.localPosition),
+      child: child,
+    );
+  }
+}

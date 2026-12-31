@@ -165,7 +165,6 @@ class _PinballState extends ArcadeState<PinballGame> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onPanDown: (d) => _down(d.localPosition, s),
-          onPanStart: (d) => _down(d.localPosition, s),
           onPanEnd: (_) => _up(),
           onPanCancel: _up,
           onTapUp: (_) => _up(),
@@ -233,13 +232,14 @@ class _TanksState extends ArcadeState<TanksGame> {
   final List<_Bullet> pShots = [], eShots = [];
   double t = 0, spawnAcc = 0, cd = 0;
   int lives = 3;
+  double flash = 0;
 
   @override
   String get id => 'tanks';
   @override
   String get title => '坦克大战';
   @override
-  String get hint => '拖动移动己方坦克，点击开炮；消灭所有来犯敌军坦克';
+  String get hint => '拖动屏幕移动己方坦克，点击屏幕开炮；消灭所有来犯敌军坦克';
   @override
   Duration get tick => const Duration(milliseconds: 16);
 
@@ -254,18 +254,21 @@ class _TanksState extends ArcadeState<TanksGame> {
     spawnAcc = 0.8;
     cd = 0;
     lives = 3;
+    flash = 0;
   }
 
   void _fire() {
     if (cd > 0 || over) return;
-    cd = 0.28;
-    pShots.add(_Bullet(px, py - 24, -10));
+    cd = 0.26;
+    pShots.add(_Bullet(px, py - 30, -11));
+    setState(() {});
   }
 
   @override
   void step() {
     t += 0.016;
     cd = math.max(0, cd - 0.016);
+    flash = math.max(0, flash - 0.05);
     spawnAcc -= 0.016;
     if (spawnAcc <= 0) {
       spawnAcc = math.max(0.5, 1.4 - t * 0.02);
@@ -273,10 +276,11 @@ class _TanksState extends ArcadeState<TanksGame> {
     }
     for (final tk in tanks) {
       tk.y += tk.vy;
+      tk.x = clampD(tk.x + math.sin(t * 1.8 + tk.y * 0.02) * 0.5, 30, W - 30);
       tk.fireCd -= 0.016;
       if (tk.fireCd <= 0 && tk.y > 20) {
         tk.fireCd = 1.2 + rnd.nextDouble() * 1.2;
-        eShots.add(_Bullet(tk.x, tk.y + 20, 3.4));
+        eShots.add(_Bullet(tk.x, tk.y + 28, 3.4));
       }
     }
     for (final b in pShots) {
@@ -287,10 +291,11 @@ class _TanksState extends ArcadeState<TanksGame> {
     }
     for (final b in pShots) {
       for (final tk in tanks) {
-        if (tk.vy > 0 && (b.x - tk.x).abs() < 22 && (b.y - tk.y).abs() < 22) {
+        if (tk.vy > 0 && (b.x - tk.x).abs() < 24 && (b.y - tk.y).abs() < 24) {
           tk.vy = 0;
           b.y = -100;
           score += 10;
+          flash = 1;
         }
       }
     }
@@ -298,14 +303,14 @@ class _TanksState extends ArcadeState<TanksGame> {
     pShots.removeWhere((b) => b.y < -20);
     eShots.removeWhere((b) => b.y > H + 20);
     for (final b in eShots) {
-      if ((b.x - px).abs() < 16 && (b.y - py).abs() < 18) {
+      if ((b.x - px).abs() < 18 && (b.y - py).abs() < 20) {
         b.y = H + 100;
         _hurt();
         if (over) return;
       }
     }
     for (final tk in tanks) {
-      if ((tk.x - px).abs() < 26 && (tk.y - py).abs() < 26) {
+      if ((tk.x - px).abs() < 28 && (tk.y - py).abs() < 28) {
         tk.vy = 0;
         _hurt();
         if (over) return;
@@ -317,11 +322,38 @@ class _TanksState extends ArcadeState<TanksGame> {
 
   void _hurt() {
     lives--;
+    flash = 1;
     if (lives <= 0) end();
   }
 
   void _drag(Offset p, double s) {
-    px = clampD(p.dx / s, 26, W - 26);
+    setState(() {
+      px = clampD(p.dx / s, 30, W - 30);
+      py = clampD(p.dy / s, H * 0.42, H - 32);
+    });
+  }
+
+  /// 矢量坦克（炮口朝上绘制；敌方翻转 180°）
+  void _tank(Canvas cv, Offset c, Color body, Color dark, {bool up = true}) {
+    cv.save();
+    cv.translate(c.dx, c.dy);
+    if (!up) cv.rotate(math.pi);
+    dRect(cv, const Rect.fromLTWH(-23, -20, 9, 42), dark, 3);
+    dRect(cv, const Rect.fromLTWH(14, -20, 9, 42), dark, 3);
+    final stripe = pStroke(const Color(0x66000000), 1.4);
+    for (double y = -16; y <= 18; y += 6) {
+      cv.drawLine(Offset(-23, y), Offset(-14, y), stripe);
+      cv.drawLine(Offset(14, y), Offset(23, y), stripe);
+    }
+    dRect(cv, const Rect.fromLTWH(-16, -22, 32, 44), body, 5);
+    dRect(cv, const Rect.fromLTWH(-12, -19, 24, 6), const Color(0x33FFFFFF), 2);
+    dRect(cv, const Rect.fromLTWH(-13, 8, 26, 9), dark.withValues(alpha: 0.35), 2);
+    dRect(cv, const Rect.fromLTWH(-4, -38, 8, 28), dark, 2);
+    dRect(cv, const Rect.fromLTWH(-5.5, -41, 11, 7), body, 2);
+    dCircle(cv, Offset.zero, 11, body);
+    cv.drawCircle(Offset.zero, 11, pStroke(dark, 2));
+    dCircle(cv, Offset.zero, 4.5, dark);
+    cv.restore();
   }
 
   @override
@@ -359,17 +391,26 @@ class _TanksState extends ArcadeState<TanksGame> {
     for (double y = 0; y < H; y += 36) {
       cv.drawLine(Offset(0, y), Offset(W, y), gp);
     }
-    dEmoji(cv, '🛡️', Offset(px, py), 50);
+    // 我方阵地线
+    cv.drawLine(const Offset(0, H - 26), Offset(W, H - 26), pStroke(const Color(0x3360A5FA), 2));
     for (final tk in tanks) {
-      if (tk.vy > 0) dEmoji(cv, '🚙', Offset(tk.x, tk.y), 44);
+      if (tk.vy > 0) {
+        _tank(cv, Offset(tk.x, tk.y), const Color(0xFFDC2626), const Color(0xFF7F1D1D), up: false);
+      }
     }
+    _tank(cv, Offset(px, py), const Color(0xFF22C55E), const Color(0xFF14532D));
     for (final b in pShots) {
-      dRect(cv, Rect.fromLTWH(b.x - 2, b.y - 8, 4, 14), const Color(0xFFFDE047), 2);
+      dRect(cv, Rect.fromLTWH(b.x - 2.5, b.y - 9, 5, 16), const Color(0xFFFDE047), 2.5);
     }
     for (final b in eShots) {
-      dRect(cv, Rect.fromLTWH(b.x - 2, b.y - 8, 4, 14), const Color(0xFFF87171), 2);
+      dRect(cv, Rect.fromLTWH(b.x - 2.5, b.y - 9, 5, 16), const Color(0xFFF87171), 2.5);
     }
-    dText(cv, '❤ $lives', const Offset(14, 18), 14, Colors.white70);
+    if (flash > 0.6) {
+      cv.drawRect(const Rect.fromLTWH(0, 0, W, H), pStroke(const Color(0x66F87171), 6));
+    }
+    for (int i = 0; i < lives; i++) {
+      dEmoji(cv, '❤️', Offset(18.0 + i * 22, 20), 18);
+    }
   }
 }
 

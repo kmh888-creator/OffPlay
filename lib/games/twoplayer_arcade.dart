@@ -103,15 +103,19 @@ class _Pong2State extends ArcadeState<Pong2Game> {
       }
       _serve(-1);
     }
+    setState(() {});
   }
 
   @override
   Widget play(BuildContext context) {
     return LayoutBuilder(builder: (c, box) {
       final s = math.min(box.maxWidth / W, box.maxHeight / H);
-      void drag(Offset p) {
-        final lx = p.dx / s, ly = p.dy / s;
-        if (lx < W / 2) {
+      final who = <int, int>{};
+      void drag(int id, Offset p) {
+        final w = who[id];
+        if (w == null) return;
+        final ly = p.dy / s;
+        if (w == 1) {
           t1 = ly;
         } else {
           t2 = ly;
@@ -121,10 +125,13 @@ class _Pong2State extends ArcadeState<Pong2Game> {
       return SizedBox(
         width: W * s,
         height: H * s,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onPanStart: (d) => drag(d.localPosition),
-          onPanUpdate: (d) => drag(d.localPosition),
+        child: MultiTouch(
+          onDown: (id, p) {
+            who[id] = p.dx / s < W / 2 ? 1 : 2;
+            drag(id, p);
+          },
+          onMove: drag,
+          onUp: (id, p) => who.remove(id),
           child: CustomPaint(
             size: Size(W * s, H * s),
             painter: Painter2((cv, sz) {
@@ -288,30 +295,37 @@ class _Hockey2State extends ArcadeState<AirHockey2Game> {
         vy = ny * sp;
       }
     }
+    setState(() {});
   }
 
   @override
   Widget play(BuildContext context) {
     return LayoutBuilder(builder: (c, box) {
       final s = math.min(box.maxWidth / W, box.maxHeight / H);
-      void drag(Offset p) {
+      final who = <int, int>{};
+      void drag(int id, Offset p) {
+        final w = who[id];
+        if (w == null) return;
         final lx = p.dx / s, ly = p.dy / s;
-        if (lx < W / 2) {
-          t1x = lx;
-          t1y = ly;
+        if (w == 1) {
+          t1x = clampD(lx, R, W / 2 - R);
+          t1y = clampD(ly, R, H - R);
         } else {
-          t2x = lx;
-          t2y = ly;
+          t2x = clampD(lx, W / 2 + R, W - R);
+          t2y = clampD(ly, R, H - R);
         }
       }
 
       return SizedBox(
         width: W * s,
         height: H * s,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onPanStart: (d) => drag(d.localPosition),
-          onPanUpdate: (d) => drag(d.localPosition),
+        child: MultiTouch(
+          onDown: (id, p) {
+            who[id] = p.dx / s < W / 2 ? 1 : 2;
+            drag(id, p);
+          },
+          onMove: drag,
+          onUp: (id, p) => who.remove(id),
           child: CustomPaint(
             size: Size(W * s, H * s),
             painter: Painter2((cv, sz) {
@@ -474,33 +488,38 @@ class _Snake2State extends ArcadeState<Snake2Game> {
   Widget play(BuildContext context) {
     return LayoutBuilder(builder: (c, box) {
       final s = math.min(box.maxWidth / W, box.maxHeight / H);
-      Offset? start;
-      int who = 0;
+      final start = <int, Offset>{};
+      final who = <int, int>{};
 
-      void down(Offset p) {
-        start = p;
-        who = p.dy < H * s / 2 ? 1 : 2;
+      void down(int id, Offset p) {
+        start[id] = p;
+        who[id] = p.dy < H * s / 2 ? 1 : 2;
       }
 
-      void move(Offset p) {
-        if (start == null) return;
-        final d = p - start!;
+      void move(int id, Offset p) {
+        final st = start[id];
+        final w = who[id];
+        if (st == null || w == null) return;
+        final d = p - st;
         if (d.distance < 16) return;
         if (d.dx.abs() > d.dy.abs()) {
-          _steer(who, d.dx > 0 ? 1 : 3);
+          _steer(w, d.dx > 0 ? 1 : 3);
         } else {
-          _steer(who, d.dy > 0 ? 2 : 0);
+          _steer(w, d.dy > 0 ? 2 : 0);
         }
-        start = p;
+        start[id] = p;
       }
 
       return SizedBox(
         width: W * s,
         height: H * s,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onPanStart: (d) => down(d.localPosition),
-          onPanUpdate: (d) => move(d.localPosition),
+        child: MultiTouch(
+          onDown: down,
+          onMove: move,
+          onUp: (id, p) {
+            start.remove(id);
+            who.remove(id);
+          },
           child: CustomPaint(
             size: Size(W * s, H * s),
             painter: Painter2((cv, sz) {
@@ -661,23 +680,34 @@ class _Tank2State extends ArcadeState<Tank2Game> {
         break;
       }
     }
+    setState(() {});
   }
 
   @override
   Widget play(BuildContext context) {
     return LayoutBuilder(builder: (c, box) {
       final s = math.min(box.maxWidth / W, box.maxHeight / H);
-      void start(Offset p) {
-        final lx = p.dx / s;
-        joy = lx < W / 2 ? 1 : 2;
-        joyOrigin = p;
+      final who = <int, int>{};
+      final origin = <int, Offset>{};
+
+      void start(int id, Offset p) {
+        final w = p.dx / s < W / 2 ? 1 : 2;
+        who[id] = w;
+        origin[id] = p;
+        if (w == 1) {
+          mvx1 = mvy1 = 0;
+        } else {
+          mvx2 = mvy2 = 0;
+        }
       }
 
-      void move(Offset p) {
-        if (joy == 0) return;
-        final v = p - joyOrigin;
+      void move(int id, Offset p) {
+        final w = who[id];
+        final o = origin[id];
+        if (w == null || o == null) return;
+        final v = p - o;
         if (v.distance < 10) {
-          if (joy == 1) {
+          if (w == 1) {
             mvx1 = mvy1 = 0;
           } else {
             mvx2 = mvy2 = 0;
@@ -686,7 +716,7 @@ class _Tank2State extends ArcadeState<Tank2Game> {
         }
         final a = math.atan2(v.dy, v.dx);
         final m = ((v.distance - 10) / 36).clamp(0.35, 1.0);
-        if (joy == 1) {
+        if (w == 1) {
           a1 = a;
           mvx1 = math.cos(a) * m;
           mvy1 = math.sin(a) * m;
@@ -697,24 +727,23 @@ class _Tank2State extends ArcadeState<Tank2Game> {
         }
       }
 
-      void endPan() {
-        if (joy == 1) {
+      void endPan(int id, Offset p) {
+        final w = who.remove(id);
+        origin.remove(id);
+        if (w == 1) {
           mvx1 = mvy1 = 0;
-        } else if (joy == 2) {
+        } else if (w == 2) {
           mvx2 = mvy2 = 0;
         }
-        joy = 0;
       }
 
       return SizedBox(
         width: W * s,
         height: H * s,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onPanStart: (d) => start(d.localPosition),
-          onPanUpdate: (d) => move(d.localPosition),
-          onPanEnd: (_) => endPan(),
-          onPanCancel: endPan,
+        child: MultiTouch(
+          onDown: start,
+          onMove: move,
+          onUp: endPan,
           child: CustomPaint(
             size: Size(W * s, H * s),
             painter: Painter2((cv, sz) {
@@ -730,15 +759,25 @@ class _Tank2State extends ArcadeState<Tank2Game> {
   }
 
   void _tank(Canvas cv, double x, double y, double a, Color col) {
+    final dark = Color.lerp(col, Colors.black, 0.45)!;
     cv.save();
     cv.translate(x, y);
     cv.rotate(a);
-    dRect(cv, const Rect.fromLTWH(-15, -13, 30, 26), col, 6);
-    dRect(cv, const Rect.fromLTWH(-18, -17, 36, 8), col.withValues(alpha: 0.8), 3);
-    dRect(cv, const Rect.fromLTWH(-18, 9, 36, 8), col.withValues(alpha: 0.8), 3);
-    dRect(cv, const Rect.fromLTWH(0, -3.5, 26, 7), col.withValues(alpha: 0.95), 3);
+    dRect(cv, const Rect.fromLTWH(-17, -18, 36, 9), dark, 3);
+    dRect(cv, const Rect.fromLTWH(-17, 9, 36, 9), dark, 3);
+    final tread = pStroke(const Color(0x55000000), 1.2);
+    for (double tx = -13; tx <= 15; tx += 5) {
+      cv.drawLine(Offset(tx, -18), Offset(tx, -9), tread);
+      cv.drawLine(Offset(tx, 9), Offset(tx, 18), tread);
+    }
+    dRect(cv, const Rect.fromLTWH(-15, -12, 30, 24), col, 5);
+    dRect(cv, const Rect.fromLTWH(-11, -8, 22, 6), const Color(0x33FFFFFF), 3);
+    dRect(cv, const Rect.fromLTWH(0, -3.5, 33, 7), dark, 3);
+    dRect(cv, const Rect.fromLTWH(28, -5, 7, 10), col, 2);
+    dCircle(cv, const Offset(0, 0), 9, col);
+    cv.drawCircle(const Offset(0, 0), 9, pStroke(dark, 1.6));
+    dCircle(cv, const Offset(0, 0), 3.6, const Color(0xCCFFFFFF));
     cv.restore();
-    dCircle(cv, Offset(x, y), 7, Colors.white70);
   }
 
   void _paint(Canvas cv) {
@@ -991,9 +1030,8 @@ class _Tetris2State extends ArcadeState<Tetris2Game> {
       return SizedBox(
         width: W * s,
         height: H * s,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: (d) => tap(d.localPosition),
+        child: MultiTouch(
+          onDown: (id, p) => tap(p),
           child: CustomPaint(
             size: Size(W * s, H * s),
             painter: Painter2((cv, sz) {
@@ -1138,9 +1176,8 @@ class _Reaction2State extends ArcadeState<Reaction2Game> {
   @override
   Widget play(BuildContext context) {
     return LayoutBuilder(builder: (c, box) {
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: (d) => _tap(d.localPosition.dx < box.maxWidth / 2 ? 1 : 2),
+      return MultiTouch(
+        onDown: (id, p) => _tap(p.dx < box.maxWidth / 2 ? 1 : 2),
         child: CustomPaint(
           size: Size(box.maxWidth, box.maxHeight),
           painter: Painter2((cv, sz) {
@@ -1197,6 +1234,7 @@ class _Tug2State extends ArcadeState<Tug2Game> {
   @override
   void step() {
     pos *= 0.994;
+    setState(() {});
   }
 
   void _tap(int who) {
@@ -1219,9 +1257,8 @@ class _Tug2State extends ArcadeState<Tug2Game> {
   @override
   Widget play(BuildContext context) {
     return LayoutBuilder(builder: (c, box) {
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: (d) => _tap(d.localPosition.dx < box.maxWidth / 2 ? 1 : 2),
+      return MultiTouch(
+        onDown: (id, p) => _tap(p.dx < box.maxWidth / 2 ? 1 : 2),
         child: CustomPaint(
           size: Size(box.maxWidth, box.maxHeight),
           painter: Painter2((cv, sz) {
@@ -1361,22 +1398,28 @@ class _Dodge2State extends ArcadeState<Dodge2Game> {
   Widget play(BuildContext context) {
     return LayoutBuilder(builder: (c, box) {
       final s = math.min(box.maxWidth / W, box.maxHeight / H);
-      void drag(Offset p) {
+      final who = <int, int>{};
+      void drag(int id, Offset p) {
+        final w = who[id];
+        if (w == null) return;
         final lx = p.dx / s;
-        if (lx < W / 2) {
-          p1x = clampD(lx, 16, W - 16);
+        if (w == 1) {
+          p1x = clampD(lx, 16, W / 2 - 16);
         } else {
-          p2x = clampD(lx, 16, W - 16);
+          p2x = clampD(lx, W / 2 + 16, W - 16);
         }
       }
 
       return SizedBox(
         width: W * s,
         height: H * s,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onPanStart: (d) => drag(d.localPosition),
-          onPanUpdate: (d) => drag(d.localPosition),
+        child: MultiTouch(
+          onDown: (id, p) {
+            who[id] = p.dx / s < W / 2 ? 1 : 2;
+            drag(id, p);
+          },
+          onMove: drag,
+          onUp: (id, p) => who.remove(id),
           child: CustomPaint(
             size: Size(W * s, H * s),
             painter: Painter2((cv, sz) {
@@ -1521,9 +1564,8 @@ class _Flappy2State extends ArcadeState<Flappy2Game> {
       return SizedBox(
         width: w,
         height: h,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: (d) => _flap(d.localPosition.dy < h / 2 ? a : b),
+        child: MultiTouch(
+          onDown: (id, p) => _flap(p.dy < h / 2 ? a : b),
           child: CustomPaint(
             size: Size(w, h),
             painter: Painter2((cv, sz) {

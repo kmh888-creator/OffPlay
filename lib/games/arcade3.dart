@@ -1467,9 +1467,10 @@ class _AngryState extends ArcadeState<AngryGame> {
           p.alive = false;
           score += 100;
           flying = false;
+          if (pigs.any((q) => q.alive)) _nextBird();
         }
       }
-      if (bx > W + 40 || by > H + 40 || bx < -40) {
+      if (flying && (bx > W + 40 || by > H + 40 || bx < -40)) {
         flying = false;
         _nextBird();
       }
@@ -1738,13 +1739,15 @@ class _JumpState extends ArcadeState<JumpJumpGame> {
       return SizedBox(
         width: 360 * s,
         height: 560 * s,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: (_) => setState(() => charging = true),
-          onTapUp: (_) => _release(),
-          onTapCancel: _release,
-          onLongPressStart: (_) => setState(() => charging = true),
-          onLongPressEnd: (_) => _release(),
+        child: MultiTouch(
+          onDown: (id, p) {
+            if (jumping || over) return;
+            setState(() {
+              charging = true;
+              charge = 0;
+            });
+          },
+          onUp: (id, p) => _release(),
           child: CustomPaint(
             size: Size(360 * s, 560 * s),
             painter: Painter2((cv, sz) {
@@ -1976,8 +1979,9 @@ class _MathState extends ArcadeState<MathQuizGame> {
       ans = a + b;
       q = '$a + $b = ?';
     } else if (op == 1) {
-      ans = a - b;
-      q = '$a - $b = ?';
+      final hi = math.max(a, b), lo = math.min(a, b);
+      ans = hi - lo;
+      q = '$hi - $lo = ?';
     } else {
       ans = a * b;
       q = '$a × $b = ?';

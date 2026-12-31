@@ -590,21 +590,14 @@ class _LightsState extends ArcadeState<LightsGame> {
 
   @override
   void reset() {
-    grid = List.generate(n, (_) => List.filled(n, false));
+    // 从“全灭”状态出发做若干次随机翻转得到初始局面：这样每个初始局面都一定有解，
+    // 且灯亮数不少于 n 盏（直接随机布雷会让 4×4 有 15/16 的局面无解）。
     moves = 0;
-    // 随机翻转保证有解，且至少 40% 灯亮
     do {
-      for (int r = 0; r < n; r++) {
-        for (int c = 0; c < n; c++) {
-          grid[r][c] = rnd.nextBool();
-        }
-      }
-      if (_litCount() < n) {
-        // 通过随机点击生成可解状态
-        grid = List.generate(n, (_) => List.filled(n, false));
-        for (int k = 0; k < n * 2; k++) {
-          _flip(rnd.nextInt(n), rnd.nextInt(n));
-        }
+      grid = List.generate(n, (_) => List.filled(n, false));
+      final k = n * 2 + rnd.nextInt(n * 2 + 1);
+      for (int i = 0; i < k; i++) {
+        _flip(rnd.nextInt(n), rnd.nextInt(n));
       }
     } while (_litCount() < n);
     score = 0;
