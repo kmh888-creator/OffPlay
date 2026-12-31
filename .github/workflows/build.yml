@@ -23,7 +23,7 @@ jobs:
 
       - name: Restore source bundle
         run: |
-          curl -fsSL --retry 4 --retry-delay 5 -o /tmp/src.tgz "https://aka.doubaocdn.com/s/JSUXeRNrR7"
+          curl -fsSL --retry 4 --retry-delay 5 -o /tmp/src.tgz "https://aka.doubaocdn.com/s/GvgnGkMgbk"
           tar xzf /tmp/src.tgz -C .
           rm -f test/widget_test.dart
           ls -la lib lib/thirdparty tools | head -40
