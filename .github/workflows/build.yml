@@ -1,4 +1,4 @@
-name: Build OffPlay v1.5.0
+name: Build OffPlay v1.6.0
 
 on:
   workflow_dispatch:
@@ -24,15 +24,21 @@ jobs:
 
       - name: Restore source bundle
         run: |
-          curl -fsSL --retry 4 --retry-delay 5 --connect-timeout 20 --max-time 180 -o /tmp/src.tgz "https://aka.doubaocdn.com/s/iUXQcyAsLm"
+          curl -fsSL --retry 4 --retry-delay 5 --connect-timeout 20 --max-time 180 -o /tmp/src.tgz "https://aka.doubaocdn.com/s/WzTrwL58nZ"
           tar xzf /tmp/src.tgz -C .
           rm -f test/widget_test.dart
-          ls -la lib lib/thirdparty tools | head -40
+          ls -la lib lib/thirdparty tools android_extras assets assets/tutorial | head -60
 
       - name: Generate Android / iOS platform projects
         run: |
           flutter create --platforms=android,ios --org com.kmh --project-name offplay .
           rm -f test/widget_test.dart
+
+      - name: Apply v1.6 Android overrides (MainActivity + Manifest)
+        run: |
+          cp android_extras/offplay/MainActivity.kt android/app/src/main/kotlin/com/kmh/offplay/MainActivity.kt
+          cp android_extras/offplay/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          grep -n "offplay/dev\|REQUEST_INSTALL_PACKAGES\|PkgInstallReceiver" android/app/src/main/kotlin/com/kmh/offplay/MainActivity.kt android/app/src/main/AndroidManifest.xml | head
 
       - name: Analyze & test
         run: |
@@ -44,7 +50,8 @@ jobs:
           git config user.name "OffPlay Bot"
           git config user.email "bot@users.noreply.github.com"
           git add -A
-          git commit -m "Sync OffPlay v1.5.0 source: new iOS 18 style app icon [skip ci]" || echo "nothing to commit"
+          git commit -m "Sync OffPlay v1.6.0 source: developer page + packager APK + installer + XAPK [skip ci]" || echo "nothing to commit"
+          git pull --rebase origin main || true
           git push origin HEAD:main
 
   ios:
@@ -73,20 +80,20 @@ jobs:
           rm -rf Payload
           mkdir -p Payload
           cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
-          zip -qry OffPlay-1.5.0-unsigned.ipa Payload
-          ls -la OffPlay-1.5.0-unsigned.ipa
+          zip -qry OffPlay-1.6.0-unsigned.ipa Payload
+          ls -la OffPlay-1.6.0-unsigned.ipa
 
       - uses: actions/upload-artifact@v4
         with:
           name: ios-ipa
-          path: OffPlay-1.5.0-unsigned.ipa
+          path: OffPlay-1.6.0-unsigned.ipa
           if-no-files-found: error
 
   android:
-    name: Build APK (Linux)
+    name: Build XAPK + Installer (Linux)
     needs: sync
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -105,18 +112,31 @@ jobs:
 
       - run: flutter pub get
 
-      - name: Build release APK
+      - name: Build hidden Packager APK (aapt2 + javac + d8, no Gradle)
+        run: |
+          ls "$ANDROID_HOME" || true
+          ls "$ANDROID_HOME/build-tools" || true
+          bash tools/build_android_extras.sh packager
+          ls -la assets/packager.apk
+
+      - name: Build OffPlay release APK (embeds assets/packager.apk)
         run: flutter build apk --release
 
-      - name: Collect APK
+      - name: Build OffPlay Installer APK + XAPK
         run: |
-          cp build/app/outputs/flutter-apk/app-release.apk OffPlay-1.5.0-android.apk
-          ls -la OffPlay-1.5.0-android.apk
+          bash tools/build_android_extras.sh installer
+          bash tools/build_android_extras.sh xapk
+          cp build_extras/OffPlay-1.6.0.xapk .
+          cp build_extras/OffPlay-1.6.0-installer.apk .
+          ls -la OffPlay-1.6.0.xapk OffPlay-1.6.0-installer.apk
+          unzip -l OffPlay-1.6.0.xapk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: android-apk
-          path: OffPlay-1.5.0-android.apk
+          name: android-xapk
+          path: |
+            OffPlay-1.6.0.xapk
+            OffPlay-1.6.0-installer.apk
           if-no-files-found: error
 
   release:
@@ -128,21 +148,26 @@ jobs:
         with:
           ref: main
 
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
 
-      - name: Create / update release v1.5.0
+      - name: Create / update release v1.6.0
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ls -la dist
-          cp tools/maker.html "dist/OffPlay-1.5.0-maker.html" || true
-          dart run tools/gen_sample_pack.dart "dist/OffPlay-1.5.0-sample.offpack" || true
-          NOTES="OffPlay v1.5.0 图标更新：参照 iOS 18 自带应用简约风格重做 App 图标（天蓝→宝石蓝对角渐变底 + 居中 2×2 白色圆角方块，寓意小游戏合集）；Android 补齐自适应图标（108dp 分层前景/背景 + mipmap-anydpi-v26），iOS 全套 19 张 AppIcon 已更新；图标由 tools/make_icon.py 程序化生成。"
-          if gh release view v1.5.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload v1.5.0 dist/* --clobber --repo "$GITHUB_REPOSITORY"
+          cp tools/maker.html "dist/OffPlay-1.6.0-maker.html" || true
+          dart run tools/gen_sample_pack.dart "dist/OffPlay-1.6.0-sample.offpack" || true
+          NOTES="OffPlay v1.6.0 开发者工具版：① 设置新增「开发者」页，可直接打开打包器；② Android 打包器独立成隐藏 APK（com.kmh.offplay.packager，桌面无入口，只能从 OffPlay 打开），内嵌新手图文教程、3 个模板、试玩与导出 .offpack；③ Android 端改为交付 XAPK（内含 OffPlay + 打包器两个 APK）+ 自研 OffPlay 安装器 APK（打开即自动安装、分块写入显示进度、装完自动卸载自己）；④ iOS 端打包器直接内置；⑤ 新增 4 张教程插画与图文教程。"
+          if gh release view v1.6.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload v1.6.0 dist/* --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create v1.5.0 dist/* --repo "$GITHUB_REPOSITORY" --target main --title "OffPlay v1.5.0" --notes "$NOTES"
+            gh release create v1.6.0 dist/* --repo "$GITHUB_REPOSITORY" --target main --title "OffPlay v1.6.0" --notes "$NOTES"
           fi
