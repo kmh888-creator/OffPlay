@@ -7,6 +7,7 @@ import 'settings.dart';
 import 'thirdparty/pack.dart';
 import 'thirdparty/tp_store.dart';
 import 'music.dart';
+import 'favorites.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,8 +16,12 @@ Future<void> main() async {
   await TpStore.ensureInit();
   ResumeRepaint.instance.ensure(); // v1.9：退后台贴图失效修复
   await MusicState.ensureInit(); // v1.9：背景音乐（开关开启时启动即自动播放）
+  await FavStore.ensureInit(); // v2.0：收藏夹
   runApp(const OffPlayApp());
 }
+
+/// v2.0：首页“收藏”分类的名字（长按游戏卡片即可收藏/取消收藏）。
+const String kFavCat = '⭐ 收藏';
 
 class OffPlayApp extends StatelessWidget {
   const OffPlayApp({super.key});
@@ -98,6 +103,67 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (mounted) setState(() {});
   }
 
+  /// v2.0：长按游戏卡片 → 弹出“是否收藏”弹窗；确认后写入本地收藏并刷新首页。
+  /// iOS 18 风格用系统 CupertinoAlertDialog，其余风格用 Material AlertDialog。
+  Future<void> _askFavorite(GameEntry g) async {
+    final isFav = FavStore.has(g.id);
+    final ios = AppTheme.isIOSStyle;
+    final String message = isFav
+        ? '「${g.name}」已经在收藏夹里，要取消收藏吗？'
+        : '是否收藏「${g.name}」？\n收藏后可以在「$kFavCat」分类里快速找到它。';
+    bool? ok;
+    if (ios) {
+      ok = await cui.showCupertinoDialog<bool>(
+        context: context,
+        builder: (ctx) => cui.CupertinoAlertDialog(
+          title: Text(isFav ? '取消收藏' : '收藏游戏'),
+          content: Text(message),
+          actions: [
+            cui.CupertinoDialogAction(
+              isDefaultAction: false,
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('取消'),
+            ),
+            cui.CupertinoDialogAction(
+              isDefaultAction: true,
+              isDestructiveAction: isFav,
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(isFav ? '取消收藏' : '收藏'),
+            ),
+          ],
+        ),
+      );
+    } else {
+      ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Row(children: [
+            Icon(isFav ? Icons.star_rounded : Icons.star_outline_rounded, color: const Color(0xFFFFC107)),
+            const SizedBox(width: 8),
+            Expanded(child: Text(isFav ? '取消收藏' : '收藏游戏', maxLines: 1, overflow: TextOverflow.ellipsis)),
+          ]),
+          content: Text(message),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('取消')),
+            FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text(isFav ? '取消收藏' : '收藏')),
+          ],
+        ),
+      );
+    }
+    if (ok != true) return;
+    final nowFav = await FavStore.toggle(g.id);
+    if (!mounted) return;
+    if (!ios) {
+      try {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+          content: Text(nowFav ? '已收藏「${g.name}」，可在「$kFavCat」里找到' : '已取消收藏「${g.name}」'),
+          duration: const Duration(seconds: 2),
+        ));
+      } catch (_) {}
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return KeyedSubtree(
@@ -106,13 +172,27 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       valueListenable: TpStore.games,
       builder: (context, tpGames, _) => ValueListenableBuilder<bool>(
       valueListenable: AppTheme.dualMode,
-      builder: (context, dual, _) {
+      builder: (context, dual, _) => ValueListenableBuilder<List<String>>(
+      valueListenable: FavStore.favorites,
+      builder: (context, favIds, _) {
         final tp = dual ? const <GameEntry>[] : thirdPartyEntries(tpGames);
         final all = [...gamesForMode(dual: dual), ...tp];
-        final cats = [...categoriesForMode(dual: dual), if (tp.isNotEmpty) '第三方'];
+        // v2.0：收藏夹非空时，在分类最前面（“全部”之后）插入“⭐ 收藏”
+        final favSet = favIds.toSet();
+        final hasFav = all.any((g) => favSet.contains(g.id));
+        final baseCats = [...categoriesForMode(dual: dual), if (tp.isNotEmpty) '第三方'];
+        final cats = [
+          if (baseCats.isNotEmpty) baseCats.first, // 始终是“全部”
+          if (hasFav) kFavCat,
+          ...baseCats.skip(baseCats.isEmpty ? 0 : 1),
+        ];
         final activeCat = cats.contains(cat) ? cat : '全部';
         final list = all.where((g) {
-          if (activeCat != '全部' && g.cat != activeCat) return false;
+          if (activeCat == kFavCat) {
+            if (!favSet.contains(g.id)) return false;
+          } else if (activeCat != '全部' && g.cat != activeCat) {
+            return false;
+          }
           if (query.isNotEmpty && !g.name.contains(query) && !g.desc.contains(query)) return false;
           return true;
         }).toList();
@@ -123,9 +203,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           case AppStyle.m3:
             return _m3(context, dual, all, cats, activeCat, list);
           case AppStyle.ios18:
-            return _ios(context, dual, all, activeCat, list);
+            return _ios(context, dual, all, cats, activeCat, list);
         }
       },
+    ),
     ),
     ),
     );
@@ -176,29 +257,43 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               itemBuilder: (ctx, i) {
                 final g = list[i];
                 final best = AppState.best(g.id);
+                final fav = FavStore.has(g.id);
                 return InkWell(
+                  key: ValueKey<String>('card-${g.id}'),
                   borderRadius: BorderRadius.circular(16),
                   onTap: () => _open(g),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(colors: [Color(0xFF1E2637), Color(0xFF161C29)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0x1460A5FA)),
-                    ),
-                    padding: const EdgeInsets.all(8),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(g.icon, style: const TextStyle(fontSize: 32)),
-                        const SizedBox(height: 6),
-                        Text(g.name, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w600)),
-                        const SizedBox(height: 4),
-                        if (best > 0)
-                          Text('最高 $best', style: const TextStyle(fontSize: 10, color: Color(0xFF7DD3FC)))
-                        else
-                          Text(g.cat, style: const TextStyle(fontSize: 10, color: Colors.white38)),
-                      ],
-                    ),
+                  onLongPress: () => _askFavorite(g), // v2.0：长按弹出“是否收藏”
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(colors: [Color(0xFF1E2637), Color(0xFF161C29)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: fav ? const Color(0x66FFC107) : const Color(0x1460A5FA)),
+                        ),
+                        padding: const EdgeInsets.all(8),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(g.icon, style: const TextStyle(fontSize: 32)),
+                            const SizedBox(height: 6),
+                            Text(g.name, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w600)),
+                            const SizedBox(height: 4),
+                            if (best > 0)
+                              Text('最高 $best', style: const TextStyle(fontSize: 10, color: Color(0xFF7DD3FC)))
+                            else
+                              Text(g.cat, style: const TextStyle(fontSize: 10, color: Colors.white38)),
+                          ],
+                        ),
+                      ),
+                      if (fav)
+                        const Positioned(
+                          right: 5,
+                          top: 5,
+                          child: Icon(Icons.star_rounded, size: 16, color: Color(0xFFFFC107), semanticLabel: '已收藏'),
+                        ),
+                    ],
                   ),
                 );
               },
@@ -279,6 +374,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 (ctx, i) {
                   final g = list[i];
                   final best = AppState.best(g.id);
+                  final fav = FavStore.has(g.id);
                   final t = i % tones.length;
                   final fg = onTones[t];
                   return Card.filled(
@@ -287,19 +383,31 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     clipBehavior: Clip.antiAlias,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                     child: InkWell(
+                      key: ValueKey<String>('card-${g.id}'),
                       onTap: () => _open(g),
-                      child: Padding(
-                        padding: const EdgeInsets.all(10),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            CircleAvatar(backgroundColor: fg.withValues(alpha: 0.10), radius: 23, child: Text(g.icon, style: const TextStyle(fontSize: 24))),
-                            const SizedBox(height: 8),
-                            Text(g.name, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg)),
-                            const SizedBox(height: 3),
-                            Text(best > 0 ? '最高 $best' : g.cat, style: TextStyle(fontSize: 10, color: fg.withValues(alpha: 0.7))),
-                          ],
-                        ),
+                      onLongPress: () => _askFavorite(g), // v2.0：长按弹出“是否收藏”
+                      child: Stack(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                CircleAvatar(backgroundColor: fg.withValues(alpha: 0.10), radius: 23, child: Text(g.icon, style: const TextStyle(fontSize: 24))),
+                                const SizedBox(height: 8),
+                                Text(g.name, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg)),
+                                const SizedBox(height: 3),
+                                Text(best > 0 ? '最高 $best' : g.cat, style: TextStyle(fontSize: 10, color: fg.withValues(alpha: 0.7))),
+                              ],
+                            ),
+                          ),
+                          if (fav)
+                            const Positioned(
+                              right: 8,
+                              top: 8,
+                              child: Icon(Icons.star_rounded, size: 16, color: Color(0xFFF59E0B), semanticLabel: '已收藏'),
+                            ),
+                        ],
                       ),
                     ),
                   );
@@ -315,15 +423,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   // ============================ iOS 18 风格：真正的 Cupertino 组件 ============================
   // CupertinoPageScaffold / CupertinoSliverNavigationBar(大标题) / CupertinoSearchTextField /
   // CupertinoListSection.insetGrouped + CupertinoListTile（系统分组列表）
-  Widget _ios(BuildContext context, bool dual, List<GameEntry> all, String activeCat, List<GameEntry> list) {
+  Widget _ios(BuildContext context, bool dual, List<GameEntry> all, List<String> cats, String activeCat, List<GameEntry> list) {
     final order = <String>[];
     final groups = <String, List<GameEntry>>{};
     for (final g in list) {
-      if (!groups.containsKey(g.cat)) {
-        groups[g.cat] = [];
-        order.add(g.cat);
+      // v2.0：收藏视图里所有游戏统一归到“⭐ 收藏”分组下
+      final gc = activeCat == kFavCat ? kFavCat : g.cat;
+      if (!groups.containsKey(gc)) {
+        groups[gc] = [];
+        order.add(gc);
       }
-      groups[g.cat]!.add(g);
+      groups[gc]!.add(g);
     }
     final secondary = cui.CupertinoColors.secondaryLabel.resolveFrom(context);
     return cui.CupertinoTheme(
@@ -354,8 +464,39 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         onChanged: (v) => setState(() => query = v.trim()),
                       ),
                     ),
+                    // v2.0：分类筛选胶囊（CupertinoButton），收藏后这里会出现“⭐ 收藏”
+                    SizedBox(
+                      height: 46,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                        children: [
+                          for (final c in cats)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: Center(
+                                child: cui.CupertinoButton(
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                                  minimumSize: const Size(0, 32),
+                                  borderRadius: BorderRadius.circular(18),
+                                  color: c == activeCat ? cui.CupertinoColors.activeBlue : const Color(0x1F767680),
+                                  onPressed: () => setState(() => cat = c),
+                                  child: Text(
+                                    c,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w500,
+                                      color: c == activeCat ? cui.CupertinoColors.white : cui.CupertinoColors.label.resolveFrom(context),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(32, 10, 32, 0),
+                      padding: const EdgeInsets.fromLTRB(32, 8, 32, 0),
                       child: Text(
                         dual ? '双人模式 · ${all.length} 款同屏对战' : '单人模式 · ${all.length} 款离线小游戏',
                         style: TextStyle(fontSize: 13, color: secondary),
@@ -393,14 +534,24 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Widget _iosTile(GameEntry g, BuildContext context) {
     final best = AppState.best(g.id);
-    return cui.CupertinoListTile(
-      leading: Text(g.icon, style: const TextStyle(fontSize: 24)),
-      title: Text(g.name),
-      subtitle: Text(g.desc, maxLines: 1, overflow: TextOverflow.ellipsis),
-      trailing: best > 0
-          ? Text('最高 $best', style: TextStyle(fontSize: 13, color: cui.CupertinoColors.secondaryLabel.resolveFrom(context)))
-          : const cui.CupertinoListTileChevron(),
-      onTap: () => _open(g),
+    final fav = FavStore.has(g.id);
+    // v2.0：CupertinoListTile 本身没有 onLongPress，外面套一层只负责长按的手势识别
+    return GestureDetector(
+      key: ValueKey<String>('card-${g.id}'),
+      behavior: HitTestBehavior.translucent,
+      onLongPress: () => _askFavorite(g),
+      child: cui.CupertinoListTile(
+        leading: Text(g.icon, style: const TextStyle(fontSize: 24)),
+        title: Row(children: [
+          Flexible(child: Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+          if (fav) const Padding(padding: EdgeInsets.only(left: 5), child: Icon(cui.CupertinoIcons.star_fill, size: 15, color: Color(0xFFFF9F0A), semanticLabel: '已收藏')),
+        ]),
+        subtitle: Text(g.desc, maxLines: 1, overflow: TextOverflow.ellipsis),
+        trailing: best > 0
+            ? Text('最高 $best', style: TextStyle(fontSize: 13, color: cui.CupertinoColors.secondaryLabel.resolveFrom(context)))
+            : const cui.CupertinoListTileChevron(),
+        onTap: () => _open(g),
+      ),
     );
   }
 

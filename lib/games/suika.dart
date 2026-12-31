@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import '../engine/base.dart';
+import '../engine/anim.dart';
 
 /// 合成玩法配置：同一条合成链 + 物理参数，不同主题 = 不同游戏。
 class SuikaCfg {
@@ -37,10 +38,19 @@ class _PopFx {
   _PopFx(this.x, this.y, this.r);
 }
 
+/// v2.0：合成得分飘字（向上飘起并淡出）。
+class _ScoreFloat {
+  final double x, y;
+  final String text;
+  double t = 0;
+  _ScoreFloat(this.x, this.y, this.text);
+}
+
 class _SuikaState extends ArcadeState<SuikaGame> {
   static const double W = 360, H = 560;
   final List<_Body> bodies = [];
   final List<_PopFx> fx = [];
+  final List<_ScoreFloat> floats = [];
   final math.Random rnd = math.Random();
   int nextTier = 0;
   int holdTier = 0;
@@ -71,6 +81,7 @@ class _SuikaState extends ArcadeState<SuikaGame> {
   void reset() {
     bodies.clear();
     fx.clear();
+    floats.clear();
     dropping = false;
     holding = false;
     holdX = W / 2;
@@ -160,17 +171,21 @@ class _SuikaState extends ArcadeState<SuikaGame> {
           bodies.removeAt(j);
           bodies.removeAt(i);
           fx.add(_PopFx(mx, my, a.r));
+          int gained;
           if (a.tier >= maxTier) {
-            score += 300;
+            gained = 300;
           } else {
             final nt = a.tier + 1;
-            score += (nt + 1) * (nt + 2);
+            gained = (nt + 1) * (nt + 2);
             final nb = _Body(mx, my, radius(nt), nt);
             nb.vx = (a.vx + b.vx) / 2;
             nb.vy = (a.vy + b.vy) / 2 - 80;
             nb.pop = 1;
             bodies.add(nb);
           }
+          score += gained;
+          floats.add(_ScoreFloat(mx, my - a.r * 0.4, '+$gained'));
+          if (floats.length > 24) floats.removeAt(0);
           again = true;
           break outer;
         }
@@ -190,6 +205,10 @@ class _SuikaState extends ArcadeState<SuikaGame> {
       f.t += 0.06;
     }
     fx.removeWhere((f) => f.t >= 1);
+    for (final f in floats) {
+      f.t += 0.032;
+    }
+    floats.removeWhere((f) => f.t >= 1);
     bool danger = false;
     for (final b in bodies) {
       if (b.age > 1.2 && b.y - b.r < widget.cfg.dropTop) danger = true;
@@ -275,13 +294,27 @@ class _SuikaState extends ArcadeState<SuikaGame> {
       final hue = (b.tier * 34 + 330) % 360;
       final tint = HSLColor.fromAHSL(0.28, hue.toDouble(), 0.8, 0.6).toColor();
       final rr = b.r * (1 + 0.18 * b.pop);
-      dCircle(cv, Offset(b.x, b.y), rr, tint);
-      dEmoji(cv, cfg.chain[b.tier], Offset(b.x, b.y), rr * 2.05);
+      // v2.0：刚投放/刚合成出来的果子由小胀大；落稳之前轻微挤压变形
+      final born = (b.age / 0.16).clamp(0.0, 1.0);
+      final squash = b.age < 0.30 ? 0.16 * math.sin(b.age / 0.30 * math.pi * 2) * (1 - b.age / 0.30) : 0.0;
+      final sx = 1 + squash, sy = 1 - squash;
+      cv.save();
+      cv.translate(b.x, b.y);
+      cv.scale(sx, sy);
+      dCircle(cv, Offset.zero, rr, tint);
+      dEmoji(cv, cfg.chain[b.tier], Offset.zero, rr * 2.05 * (0.55 + 0.45 * easeOutBack(born)));
+      cv.restore();
     }
-    // 合成特效
+    // 合成特效（扩散圆环）
     for (final f in fx) {
       final p = Curves.easeOut.transform(f.t);
       cv.drawCircle(Offset(f.x, f.y), f.r * (1 + p * 1.2), pStroke(Color.fromARGB((255 * (1 - p)).round(), 255, 235, 150), 2.5));
+    }
+    // v2.0：合成得分向上飘起并淡出
+    for (final f in floats) {
+      final p = Curves.easeOutCubic.transform(f.t.clamp(0.0, 1.0));
+      final alpha = (1 - f.t * f.t).clamp(0.0, 1.0);
+      dText(cv, f.text, Offset(f.x, f.y - 46 * p), 20, const Color(0xFFFFF59D).withValues(alpha: alpha), align: 1, w: FontWeight.bold);
     }
   }
 }

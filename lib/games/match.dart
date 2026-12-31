@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import '../engine/base.dart';
+import '../engine/anim.dart';
 
 // ============ 消消乐（三消） ============
 class Match3Cfg {
@@ -17,11 +18,29 @@ class Match3Game extends ArcadeGame {
   ArcadeState<Match3Game> createState() => _M3State();
 }
 
+/// v2.0：三消消除时的“破碎”动画记录（在原格子位置炸开并淡出）。
+class _Burst {
+  final int r, c, icon;
+  final double delay;
+  const _Burst(this.r, this.c, this.icon, this.delay);
+}
+
 class _M3State extends ArcadeState<Match3Game> {
   final math.Random rnd = math.Random();
   late List<List<int>> g;
   int? selR, selC;
   int combo = 0;
+
+  // ---- v2.0 动画 ----
+  static const double kBurstDur = 0.34;
+  List<_Burst> _bursts = const [];
+  double _burstT0 = -10;
+  double _selT0 = -10;
+  double _floatT0 = -10;
+  String _floatText = '';
+
+  @override
+  bool get animated => true;
 
   int get n => widget.cfg.n;
 
@@ -39,6 +58,11 @@ class _M3State extends ArcadeState<Match3Game> {
     selR = null;
     selC = null;
     combo = 0;
+    _bursts = const [];
+    _burstT0 = -10;
+    _selT0 = -10;
+    _floatT0 = -10;
+    _floatText = '';
     do {
       g = List.generate(n, (_) => List.generate(n, (_) => rnd.nextInt(widget.cfg.icons.length)));
     } while (_findMatches().isNotEmpty || !_hasMove());
@@ -98,16 +122,38 @@ class _M3State extends ArcadeState<Match3Game> {
     return false;
   }
 
+  /// 结算消除并把本次得分/动画信息记下来（动画不改动逻辑结果）。
   void _resolve() {
+    final bursts = <_Burst>[];
+    final gained = _resolveInner(bursts);
+    if (gained > 0) {
+      _bursts = bursts;
+      _burstT0 = anim.now;
+      _floatText = '+$gained';
+      _floatT0 = anim.now;
+      double maxDelay = 0;
+      for (final b in bursts) {
+        if (b.delay > maxDelay) maxDelay = b.delay;
+      }
+      final total = math.max(maxDelay + kBurstDur + 0.05, 0.7) + 0.05;
+      anim.wake(total);
+    }
+  }
+
+  int _resolveInner(List<_Burst> bursts) {
+    int total = 0;
     int casc = 0;
     while (true) {
       final ms = _findMatches();
       if (ms.isEmpty) break;
       casc++;
       for (final p in ms) {
+        bursts.add(_Burst(p[0], p[1], g[p[0]][p[1]], (casc - 1) * 0.09));
         g[p[0]][p[1]] = -1;
       }
-      score += ms.length * 10 * casc;
+      final gain = ms.length * 10 * casc;
+      score += gain;
+      total += gain;
       // 下落
       for (int c = 0; c < n; c++) {
         final col = <int>[];
@@ -122,8 +168,9 @@ class _M3State extends ArcadeState<Match3Game> {
     if (!_hasMove()) {
       // 无解重排
       g = List.generate(n, (_) => List.generate(n, (_) => rnd.nextInt(widget.cfg.icons.length)));
-      _resolve();
+      total += _resolveInner(bursts);
     }
+    return total;
   }
 
   void _tap(int r, int c) {
@@ -132,6 +179,8 @@ class _M3State extends ArcadeState<Match3Game> {
       if (selR == null) {
         selR = r;
         selC = c;
+        _selT0 = anim.now;
+        anim.wake(0.2);
         return;
       }
       final pr = selR!, pc = selC!;
@@ -176,20 +225,51 @@ class _M3State extends ArcadeState<Match3Game> {
           child: CustomPaint(
             size: Size(size, size),
             painter: Painter2((cv, sz) {
+              final now = anim.now;
               dRect(cv, Rect.fromLTWH(0, 0, size, size), const Color(0xFF141C2B), 12);
               for (int r = 0; r < n; r++) {
                 for (int c2 = 0; c2 < n; c2++) {
-                  final rect = Rect.fromLTWH(c2 * cell + 3, r * cell + 3, cell - 6, cell - 6);
+                  var rect = Rect.fromLTWH(c2 * cell + 3, r * cell + 3, cell - 6, cell - 6);
                   final v = g[r][c2];
                   final hue = (v * 47) % 360;
                   dRect(cv, rect, HSLColor.fromAHSL(0.85, hue.toDouble(), 0.55, 0.28).toColor(), 10);
-                  if (selR == r && selC == c2) {
+                  final selected = selR == r && selC == c2;
+                  if (selected) {
+                    // v2.0：选中方块弹一下（由大回落到正常）
+                    final sp = easeOutCubic(animProgress(now, _selT0, 0.16));
+                    final grow = 1 + 0.12 * (1 - sp);
+                    final d = (cell - 6) * 0.12 * (1 - sp);
+                    rect = rect.deflate(-d);
+                    dEmoji(cv, widget.cfg.icons[v], rect.center, cell * 0.62 * grow);
                     cv.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(10)), pStroke(const Color(0xFFFFD54F), 3));
+                    continue;
                   }
                   dEmoji(cv, widget.cfg.icons[v], rect.center, cell * 0.62);
                 }
               }
-            }),
+              // v2.0：消除动画——被消掉的图标在原格炸开（放大、变亮、淡出）
+              for (final b in _bursts) {
+                final p = animProgress(now, _burstT0 + b.delay, kBurstDur);
+                if (p <= 0 || p >= 1) continue;
+                final center = Offset((b.c + 0.5) * cell, (b.r + 0.5) * cell);
+                final hue = (b.icon * 47) % 360;
+                final base = HSLColor.fromAHSL(0.85, hue.toDouble(), 0.55, 0.28).toColor();
+                final grow = 1 + 0.45 * easeOutCubic(p);
+                final br = Rect.fromCenter(center: center, width: (cell - 6) * grow, height: (cell - 6) * grow);
+                dRect(cv, br, base.withValues(alpha: 1 - p), 10);
+                dCircle(cv, center, cell * (0.34 + 0.5 * p), Colors.white.withValues(alpha: 0.55 * (1 - p)));
+                cv.drawCircle(center, cell * (0.4 + 0.55 * p), pStroke(const Color(0xFFFFF59D).withValues(alpha: 1 - p), 2.5));
+              }
+              // v2.0：得分飘字
+              if (_floatT0 >= 0) {
+                final fp = animProgress(now, _floatT0, 0.7);
+                if (fp > 0 && fp < 1) {
+                  final rise = Curves.easeOutCubic.transform(fp);
+                  dText(cv, _floatText, Offset(size / 2, size * 0.48 - 34 * rise), 24,
+                      const Color(0xFFFFF59D).withValues(alpha: (1 - fp * fp).clamp(0.0, 1.0)), align: 1, w: FontWeight.bold);
+                }
+              }
+            }, repaint: anim),
           ),
         ),
       );

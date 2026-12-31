@@ -17,8 +17,18 @@ class BreakoutGame extends ArcadeGame {
   ArcadeState<BreakoutGame> createState() => _BreakoutState();
 }
 
+/// v2.0：打砖块击碎砖块时飞溅的碎片粒子。
+class _Spark {
+  double x, y, vx, vy, life;
+  final Color color;
+  _Spark(this.x, this.y, this.vx, this.vy, this.life, this.color);
+}
+
 class _BreakoutState extends ArcadeState<BreakoutGame> {
   static const double W = 360, H = 540, R = 7, PADDLE_Y = H - 34, PADDLE_W = 84, PADDLE_H = 12;
+  final List<_Spark> sparks = [];
+  final List<Offset> trail = []; // 小球拖尾
+  static const List<Color> _brickColors = [Color(0xFFEF4444), Color(0xFFF59E0B), Color(0xFFFDE047), Color(0xFF22C55E), Color(0xFF38BDF8), Color(0xFFA855F7)];
   static const int rows = 6, cols = 8;
   final math.Random rnd = math.Random();
   late List<List<int>> bricks;
@@ -47,6 +57,8 @@ class _BreakoutState extends ArcadeState<BreakoutGame> {
     vy = -3.6;
     lives = 3;
     t = 0;
+    sparks.clear();
+    trail.clear();
   }
 
   void _loseLife() {
@@ -64,6 +76,17 @@ class _BreakoutState extends ArcadeState<BreakoutGame> {
   @override
   void step() {
     t += 0.016;
+    // v2.0：粒子与拖尾
+    for (final sp in sparks) {
+      sp.x += sp.vx;
+      sp.y += sp.vy;
+      sp.vy += 0.18;
+      sp.vx *= 0.985;
+      sp.life -= 0.045;
+    }
+    sparks.removeWhere((sp) => sp.life <= 0);
+    trail.add(Offset(bx, by));
+    if (trail.length > 8) trail.removeAt(0);
     for (int k = 0; k < 2; k++) {
       bx += vx;
       by += vy;
@@ -101,6 +124,22 @@ class _BreakoutState extends ArcadeState<BreakoutGame> {
           if (near) {
             bricks[r][c]--;
             score += 10;
+            // v2.0：砖块被击中时飞溅碎片（砖块打碎时更多）
+            final col = _brickColors[r % _brickColors.length];
+            final cnt = bricks[r][c] <= 0 ? 10 : 4;
+            for (int i = 0; i < cnt; i++) {
+              final a = rnd.nextDouble() * math.pi * 2;
+              final v = 1.0 + rnd.nextDouble() * 3.0;
+              sparks.add(_Spark(
+                bx + (rnd.nextDouble() - 0.5) * 10,
+                by + (rnd.nextDouble() - 0.5) * 10,
+                math.cos(a) * v,
+                math.sin(a) * v - 0.6,
+                1.0,
+                col,
+              ));
+            }
+            if (sparks.length > 120) sparks.removeRange(0, sparks.length - 120);
             final fromSide = (bx < rect.left || bx > rect.right);
             if (fromSide) {
               vx = -vx;
@@ -177,8 +216,18 @@ class _BreakoutState extends ArcadeState<BreakoutGame> {
       }
     }
     dRect(cv, Rect.fromLTWH(px, PADDLE_Y, PADDLE_W, PADDLE_H), const Color(0xFF38BDF8), 6);
+    // v2.0：小球拖尾（越靠后越小越淡）
+    for (int i = 0; i < trail.length; i++) {
+      final f = (i + 1) / (trail.length + 1);
+      dCircle(cv, trail[i], R * 0.85 * f, const Color(0xFFFFF176).withValues(alpha: 0.28 * f));
+    }
     dCircle(cv, Offset(bx, by), R, const Color(0xFFFFF176));
     dCircle(cv, Offset(bx - 2, by - 2), 2, const Color(0xFFFFFFFF));
+    // v2.0：砖块碎片粒子
+    for (final sp in sparks) {
+      final l = sp.life.clamp(0.0, 1.0);
+      dRect(cv, Rect.fromCenter(center: Offset(sp.x, sp.y), width: 5 * l + 1.5, height: 5 * l + 1.5), sp.color.withValues(alpha: l), 1.5);
+    }
     dText(cv, '❤ ${lives}', const Offset(14, 20), 14, Colors.white70);
   }
 }

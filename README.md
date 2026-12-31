@@ -15,6 +15,7 @@
 | **v1.9.0** | **退后台贴图修复 + 游戏音乐版：① 修复 App 切到后台再回前台后贴图（emoji 精灵/画布图层）无法显示的问题——回前台时清空 Flutter 图片缓存并对所有游戏页/首页/设置页/打包器整页换 Key 重建重绘（`ResumeRepaint` + `ResumeAware`，放进 `lib/engine/base.dart`），同时切后台暂停游戏计时器、回前台恢复；② 设置新增「音乐」页：最上面是开关，紧接着是导入（支持 mp3 / m4a / aac / wav / ogg / flac / opus / wma / aiff / aif / mid，可多选，复制进应用私有目录），下面是播放方式（随机播放 / 列表顺序从上往下），最下面是音乐列表（点曲目即播、播放/暂停、删除，可删除正在播的那首自动接续）；原生播放器 Android `MediaPlayer`、iOS `AVAudioPlayer`（后台继续播放），通过 `MethodChannel("offplay/audio")` 对接，开关/播放方式/列表持久化，开关开启时启动自动续播；③ iOS 18 风格修复导航栏 Hero 转场 TextStyle inherit 不一致（`cupertinoOverrideTheme` + `navActionTextStyle`）；新增 `test/v19_test.dart`** |
 | **v1.8.0** | **真风格 + 精简变种版：① Android「Material 3」改为真正的 Material 3 组件（SliverAppBar.large / SearchBar / ChoiceChip / Card.filled / ListTile / Divider / SegmentedButton 等，Material You `ColorScheme.fromSeed` 可换主题色），iOS「iOS 18」改为真正的 Cupertino 组件（CupertinoPageScaffold / CupertinoSliverNavigationBar 大标题 / CupertinoSearchTextField / CupertinoListSection.insetGrouped / CupertinoListTile / CupertinoSlidingSegmentedControl / CupertinoPageRoute 右滑返回），不再手绘“高仿”；原自绘仿 MIUI 的 miuix 风格已移除（旧配置自动回落默认风格）；② 精简变种：一款游戏的变种不超过 2 个（每族最多 3 款）—— 合成大西瓜 13→3（标准 / 合成饮料 / 极速）、俄罗斯方块 4→3（去掉迷你）、贪吃蛇 4→3（去掉迷宫）；目录变为 单人 116 + 双人 24 = 140 款；新增 `audit_v18_test` 校验组件类型与变种上限** |
 
+| **v2.0.0** | **收藏 + 游戏动画版：① 长按首页任意游戏卡片（默认 / Material 3 / iOS 18 三种风格均支持，双人模式与第三方游戏同样可用）弹出“是否收藏”弹窗（Material `AlertDialog` / iOS `CupertinoAlertDialog`），确认后写入本地收藏并在卡片上显示星标，首页分类栏出现「⭐ 收藏」可一键筛出收藏的游戏，再长按可取消收藏（收藏清空后分类自动消失）；iOS 18 首页新增 Cupertino 胶囊分类栏以支持「⭐ 收藏」筛选；② 为游戏增加动画：`ArcadeState` 新增 60fps 动画时钟 `AnimClock`（`lib/engine/anim.dart`，按需 `wake` 唤醒、动画结束自动停止逐帧重绘，暂停/切后台冻结），`Painter2` 支持 `repaint` 监听；**2048 三种规格**方块滑动补间 + 合并弹跳 + 新块回弹出现，**俄罗斯方块**下落逐格滑行 + 消行白闪/胀大/缩小淡出 + 得分飘字（四行 TETRIS!），**贪吃蛇**每节在格子间平滑滑行 + 新尾巴弹出，**合成大西瓜**投放挤压弹跳 + 合成扩散圆环 + 得分飘字，**消消乐**选中回弹 + 消除破碎淡出 + 得分飘字，**打砖块**砖块碎片粒子 + 小球拖尾；所有游戏统一加入分数变化弹跳、暂停/结算浮层淡入放大回弹、“新纪录！”弹性弹出；新增 `lib/favorites.dart`、`lib/engine/anim.dart`、`test/v20_test.dart`** |
 ## v1.2.0：第三方游戏
 
 ### 1. 直接体验
@@ -87,6 +88,54 @@ tools/maker.html                   OffPlay 游戏文件制作器（单文件网�
 tools/gen_sample_pack.dart         生成示例 .offpack
 test/thirdparty_test.dart          解释器/打包/示例脚本单测
 test/thirdparty_ui_test.dart       ScriptGame 与三个页面的组件测试
+```
+
+## v2.0.0：收藏 · 游戏动画
+
+### 1. 长按游戏卡片收藏（新增）
+- 首页任意游戏卡片（自带游戏、双人模式游戏、第三方游戏；默认 / Material 3 / iOS 18 三种风格）**长按**即弹出「是否收藏」弹窗：
+  - 默认 & Material 3：`AlertDialog`（星形图标 + 游戏名 + “是否收藏「xxx」？收藏后可以在「⭐ 收藏」分类里快速找到它。”），按钮 `取消` / `收藏`；
+  - iOS 18：`CupertinoAlertDialog`（`取消` / `收藏`）。
+- 确认收藏后：卡片显示金色星标（经典网格右上角星标、M3 卡片右上角星标、iOS 列表标题后星标），底部提示“已收藏「xxx」”；首页分类栏在「全部」后面出现 **「⭐ 收藏」**，点进去只显示收藏的游戏（iOS 18 的收藏视图统一归到「⭐ 收藏（N）」分组）。
+- 已收藏的游戏再次长按，弹窗变成「取消收藏」（内容“已经在收藏夹里，要取消收藏吗？”），确认后移除；收藏清空后「⭐ 收藏」分类自动消失并回到「全部」。
+- 收藏保存在本地 `SharedPreferences`（key `fav_ids`，字符串列表，按收藏先后顺序），重开 App 仍在；与“最高分”一样纯本地、无网络。实现见 `lib/favorites.dart`（`FavStore.favorites` ValueNotifier + `toggle / setFav / clear / ensureInit`）。
+- iOS 18 首页在搜索框下方新增 Cupertino 胶囊分类栏（`CupertinoButton` 胶囊，选中高亮 `activeBlue`），因此三种风格都可以切到「⭐ 收藏」。
+
+### 2. 游戏动画（新增）
+**通用动画时钟**（`lib/engine/anim.dart` + `lib/engine/base.dart`）
+- `AnimClock`：`now / dt / busy`，`wake(秒)` 约定接下来这段时间逐帧重绘，`advance(dt)` 由 `ArcadeState` 内的 `Ticker` 驱动；动画结束那一帧仍会补通知一次，之后自动停止通知（不空转耗电）。
+- `ArcadeState.animated`（默认 `false`）：带动画的游戏 override 为 `true` 后自动创建 Ticker；暂停 / 结算 / 切后台时停表，继续游戏 / 回前台时恢复，重开一局时 `anim.reset()`；`dispose` 时释放 Ticker（测试里不会残留活动 Ticker）。
+- `Painter2(fn, repaint: anim)`：画布直接监听时钟逐帧重绘，**逻辑数据仍然立即更新**（不影响任何玩法判定与自动化测试）。
+- 缓动工具：`animProgress / easeOutBack / easeOutCubic / easeInOutCubic / lerpD`。
+
+**具体游戏动画**
+
+| 游戏 | 动画 |
+| --- | --- |
+| 2048（4×4 / 5×5 / 6×6） | 每次滑动记录每个目标格的来源格：普通方块从原格**平滑滑到新格**（`easeOutCubic`，0.11s）；两块合并时两个源方块一起滑到目标格后**合并结果弹一下**（0.16s）；本回合新生成的方块**回弹放大出现**（`easeOutBack`）；方形数字随方块一起移动，玩家能清楚看到每个数字去了哪里 |
+| 俄罗斯方块（3 款） | 方块每次下落都在上一行与当前行之间**平滑滑行**（80ms，软降同样生效）；消行时整行白闪 → 方块**胀大 → 缩小淡出**（0.30s）；同时弹出 **`+分数` 飘字**，一次消四行额外飘出 `TETRIS!` |
+| 贪吃蛇（3 款） | 每一节蛇身从上一步的位置**平滑滑到当前格**（穿墙瞬移的一步不做补间，直接落位）；吃到果实时新长出的尾巴**由小弹出** |
+| 合成大西瓜（3 款） | 果子投放/合成时**由小胀大**并带落稳前的**挤压回弹**；合成保留扩散圆环，并新增 **`+分数` 飘字**向上飘起淡出 |
+| 消消乐（三消） | 选中方块**弹一下**（放大回落 + 金色描边）；消除时被消掉的图标在原格**炸开放大、变亮、淡出**（连击波次依次延迟），并在盘面中央飘出本次 **`+得分`** |
+| 打砖块（3 款） | 砖块被击中时飞溅**彩色碎片粒子**（打碎时更多，带重力与阻尼），小球带**拖尾** |
+
+**所有游戏统一生效的界面动画**
+- 计分栏的“得分 / 最高”数值变化时**弹跳放大再回落**（`TweenAnimationBuilder` + `easeOutBack`）；
+- 暂停 / 结算浮层：遮罩淡入、卡片由小到大回弹、标题弹出，“新纪录！”用 `elasticOut` 弹性放大。
+
+### 3. 源码位置（v2.0.0 新增/修改）
+```
+lib/engine/anim.dart                 AnimClock 动画时钟、缓动函数
+lib/favorites.dart                   FavStore 收藏持久化
+lib/engine/base.dart                 ArcadeState Ticker/anim/animated、暂停联动、分数弹跳、浮层入场动画、Painter2 repaint
+lib/main.dart                        长按收藏弹窗、星标、⭐ 收藏 分类、iOS 18 分类胶囊栏
+lib/games/puzzle.dart                2048 滑动/合并/出现动画
+lib/games/tetris.dart                俄罗斯方块滑行下落、消行动画、得分飘字
+lib/games/snake.dart                 贪吃蛇平滑滑行、新尾巴弹出
+lib/games/suika.dart                 合成大西瓜挤压回弹、得分飘字
+lib/games/match.dart                 消消乐选中回弹、消除破碎、得分飘字
+lib/games/arcade.dart                打砖块碎片粒子、小球拖尾
+test/v20_test.dart                   收藏存储/三种风格长按弹窗/双人模式/窄屏/动画时钟/各游戏动画回归（21 项）
 ```
 
 ## v1.9.0：退后台贴图修复 · 游戏音乐

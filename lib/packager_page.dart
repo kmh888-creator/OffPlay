@@ -209,7 +209,7 @@ class _PackagerPageState extends State<PackagerPage> with SingleTickerProviderSt
           children: [
             _li('Android：设置 → 开发者 → 打包器。第一次会提示「安装打包器」，装完桌面上没有它的图标（完全隐藏），只能从 OffPlay 里打开；'),
             _li('iOS：设置 → 开发者 → 打包器，已经内置在 App 里，就是现在这个页面；'),
-            _li('电脑：也可以用浏览器打开 Release 里的 OffPlay-1.9.0-maker.html，功能完全一样。'),
+            _li('电脑：也可以用浏览器打开 Release 里的 OffPlay-2.0.0-maker.html，功能完全一样。'),
           ],
         ),
         _StepCard(

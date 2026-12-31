@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'anim.dart';
 
 /// 本地持久化：最高分、游玩次数（纯本地，无网络）。
 class AppState {
@@ -94,6 +97,16 @@ abstract class ArcadeState<T extends ArcadeGame> extends State<T> with WidgetsBi
   Timer? _timer;
   bool _bgSuspended = false;
 
+  /// v2.0：是否为带动画的游戏。override 成 true 后，游戏运行期间会有 60fps 的 [anim] 时钟，
+  /// 游戏用 `anim.wake(秒)` 告诉时钟“接下来这段时间需要逐帧重绘”，配合
+  /// `Painter2(..., repaint: anim)` 即可做出流畅的补间动画（逻辑数据仍然立即更新）。
+  bool get animated => false;
+
+  /// v2.0：动画时钟（仅 [animated] 为 true 时由 Ticker 驱动）。
+  final AnimClock anim = AnimClock();
+  Ticker? _ticker;
+  double _tickerElapsed = 0;
+
   String get id;
   String get title;
   String get hint => '';
@@ -134,6 +147,30 @@ abstract class ArcadeState<T extends ArcadeGame> extends State<T> with WidgetsBi
     });
   }
 
+  /// v2.0：启动动画时钟（只有 animated 的游戏才会创建 Ticker）。
+  void _startTicker() {
+    if (!animated) return;
+    _ticker ??= Ticker(_onAnimTick, debugLabel: 'offplay-anim-$id');
+    _tickerElapsed = 0;
+    if (!_ticker!.isActive) _ticker!.start();
+  }
+
+  void _stopTicker() {
+    if (_ticker != null && _ticker!.isActive) _ticker!.stop();
+    _tickerElapsed = 0;
+  }
+
+  void _onAnimTick(Duration elapsed) {
+    if (!mounted || over || paused) {
+      _stopTicker();
+      return;
+    }
+    final t = elapsed.inMicroseconds / 1000000.0;
+    final d = t - _tickerElapsed;
+    _tickerElapsed = t;
+    anim.advance(d);
+  }
+
   void _boot() {
     best = AppState.best(id);
     score = 0;
@@ -142,8 +179,10 @@ abstract class ArcadeState<T extends ArcadeGame> extends State<T> with WidgetsBi
     newRecord = false;
     resultMsg = null;
     _bgSuspended = false;
+    anim.reset();
     reset();
     _startTimer();
+    _startTicker();
   }
 
   /// v1.9：切到后台时暂停计时器（游戏不再在后台空转/耗电），回到前台时恢复计时并强制重绘贴图。
@@ -155,11 +194,13 @@ abstract class ArcadeState<T extends ArcadeGame> extends State<T> with WidgetsBi
         _timer = null;
         _bgSuspended = true;
       }
+      _stopTicker();
     } else if (state == AppLifecycleState.resumed) {
       if (_bgSuspended) {
         _bgSuspended = false;
         _startTimer();
       }
+      if (!over && !paused) _startTicker();
       if (mounted) setState(() {});
     }
   }
@@ -170,6 +211,9 @@ abstract class ArcadeState<T extends ArcadeGame> extends State<T> with WidgetsBi
       WidgetsBinding.instance.removeObserver(this);
     } catch (_) {}
     _timer?.cancel();
+    _ticker?.dispose();
+    _ticker = null;
+    anim.dispose();
     super.dispose();
   }
 
@@ -184,6 +228,7 @@ abstract class ArcadeState<T extends ArcadeGame> extends State<T> with WidgetsBi
     if (over) return;
     if (bonus != null) score += bonus;
     over = true;
+    _stopTicker();
     if (msg != null) resultMsg = msg;
     if (score > best) {
       best = score;
@@ -194,6 +239,16 @@ abstract class ArcadeState<T extends ArcadeGame> extends State<T> with WidgetsBi
   }
 
   void win([int? bonus]) => end('通关！', bonus);
+
+  /// 暂停 / 继续（同时启停动画时钟）。
+  void _togglePause() {
+    setState(() => paused = !paused);
+    if (paused) {
+      _stopTicker();
+    } else {
+      _startTicker();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -210,7 +265,7 @@ abstract class ArcadeState<T extends ArcadeGame> extends State<T> with WidgetsBi
           IconButton(
             tooltip: '暂停',
             icon: Icon(paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
-            onPressed: over ? null : () => setState(() => paused = !paused),
+            onPressed: over ? null : _togglePause,
           ),
           IconButton(tooltip: '重新开始', icon: const Icon(Icons.refresh_rounded), onPressed: restart),
         ],
@@ -255,7 +310,19 @@ abstract class ArcadeState<T extends ArcadeGame> extends State<T> with WidgetsBi
       textBaseline: TextBaseline.alphabetic,
       children: [
         Text('$label ', style: TextStyle(fontSize: 13, color: fg.withValues(alpha: 0.6))),
-        Text(v, style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: fg)),
+        // v2.0：数值变化时弹跳放大再回落（所有游戏统一生效）
+        TweenAnimationBuilder<double>(
+          key: ValueKey<String>('stat-$label-$v'),
+          tween: Tween<double>(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOutBack,
+          builder: (c, t, child) => Transform.scale(
+            scale: 1 + 0.28 * (1 - t),
+            alignment: Alignment.centerLeft,
+            child: child,
+          ),
+          child: Text(v, style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: fg)),
+        ),
       ],
     );
   }
@@ -265,30 +332,57 @@ abstract class ArcadeState<T extends ArcadeGame> extends State<T> with WidgetsBi
     final cs = th.colorScheme;
     final fg = cs.onSurface;
     final card = th.cardColor;
+    // v2.0：浮层入场动画（遮罩淡入 + 卡片由小到大回弹 + 新纪录徽章弹出）
     return Positioned.fill(
-      child: Container(
-        color: Colors.black54,
-        alignment: Alignment.center,
+      key: ValueKey<String>(isPause ? 'overlay-pause' : 'overlay-over'),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+        builder: (c, t, child) => Opacity(opacity: t.clamp(0.0, 1.0), child: child),
         child: Container(
-          width: 280,
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(20)),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(isPause ? '已暂停' : (resultMsg ?? overTitle), textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: fg)),
-              if (!isPause && endDetail != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(endDetail!, textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: fg.withValues(alpha: 0.7)))),
-              const SizedBox(height: 12),
-              if (!isPause && showScore) Text('$scoreLabel $score', style: TextStyle(fontSize: 18, color: fg)),
-              if (!isPause && showScore && newRecord) const Padding(padding: EdgeInsets.only(top: 4), child: Text('新纪录！', style: TextStyle(color: Color(0xFFFFC107), fontWeight: FontWeight.bold))),
-              const SizedBox(height: 16),
-              if (isPause)
-                FilledButton(onPressed: () => setState(() => paused = false), child: const Text('继续游戏'))
-              else
-                FilledButton(onPressed: restart, child: const Text('再来一局')),
-              const SizedBox(height: 4),
-              TextButton(onPressed: () => Navigator.of(context).maybePop(), child: const Text('返回列表')),
-            ],
+          color: Colors.black54,
+          alignment: Alignment.center,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 340),
+            curve: Curves.easeOutBack,
+            builder: (c, t, child) => Transform.scale(scale: 0.72 + 0.28 * t, child: child),
+            child: Container(
+              width: 280,
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(20)),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TweenAnimationBuilder<double>(
+                    tween: Tween<double>(begin: 0, end: 1),
+                    duration: const Duration(milliseconds: 420),
+                    curve: Curves.easeOutBack,
+                    builder: (c, t, child) => Transform.scale(scale: 0.6 + 0.4 * t, child: child),
+                    child: Text(isPause ? '已暂停' : (resultMsg ?? overTitle), textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: fg)),
+                  ),
+                  if (!isPause && endDetail != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(endDetail!, textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: fg.withValues(alpha: 0.7)))),
+                  const SizedBox(height: 12),
+                  if (!isPause && showScore) Text('$scoreLabel $score', style: TextStyle(fontSize: 18, color: fg)),
+                  if (!isPause && showScore && newRecord)
+                    TweenAnimationBuilder<double>(
+                      tween: Tween<double>(begin: 0, end: 1),
+                      duration: const Duration(milliseconds: 620),
+                      curve: Curves.elasticOut,
+                      builder: (c, t, child) => Transform.scale(scale: t, child: child),
+                      child: const Padding(padding: EdgeInsets.only(top: 4), child: Text('新纪录！', style: TextStyle(color: Color(0xFFFFC107), fontWeight: FontWeight.bold))),
+                    ),
+                  const SizedBox(height: 16),
+                  if (isPause)
+                    FilledButton(onPressed: _togglePause, child: const Text('继续游戏'))
+                  else
+                    FilledButton(onPressed: restart, child: const Text('再来一局')),
+                  const SizedBox(height: 4),
+                  TextButton(onPressed: () => Navigator.of(context).maybePop(), child: const Text('返回列表')),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -299,7 +393,9 @@ abstract class ArcadeState<T extends ArcadeGame> extends State<T> with WidgetsBi
 /// 画布绘制封装
 class Painter2 extends CustomPainter {
   final void Function(Canvas, Size) f;
-  Painter2(this.f);
+
+  /// v2.0：传入动画时钟（Listenable）后，时钟进入动画时段时自动逐帧重绘，无需 setState。
+  Painter2(this.f, {super.repaint});
   @override
   void paint(Canvas canvas, Size size) => f(canvas, size);
   @override

@@ -10,8 +10,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-VER="${OFFPLAY_VERSION:-1.9.0}"
-VCODE="${OFFPLAY_VERSION_CODE:-10}"
+VER="${OFFPLAY_VERSION:-2.0.0}"
+VCODE="${OFFPLAY_VERSION_CODE:-11}"
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
 BT="${BUILD_TOOLS:-}"
 if [ -z "$BT" ]; then

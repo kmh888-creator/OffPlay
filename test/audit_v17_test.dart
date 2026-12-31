@@ -11,7 +11,7 @@ void main() {
     print('COUNTS single=${kGames.length} two=${kTwoPlayerGames.length}');
     expect(kSingleCount, kGames.length);
     expect(kTwoPlayerCount, kTwoPlayerGames.length);
-    expect(kAppVersion, '1.9.0');
+    expect(kAppVersion, '2.0.0');
   });
 
   testWidgets('v1.7: 每个游戏的 state.id 与目录 id 一致、标题/提示非空', (tester) async {

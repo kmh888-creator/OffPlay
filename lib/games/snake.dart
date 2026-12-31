@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import '../engine/base.dart';
+import '../engine/anim.dart';
 
 class SnakeCfg {
   final String id, name, hint;
@@ -28,6 +29,12 @@ class _SnakeState extends ArcadeState<SnakeGame> {
   double stepMs = 170;
   double eatFlash = 0;
 
+  // v2.0 动画：记录上一步的蛇身位置，让每一节在两个格子之间平滑滑行；吃到果实时新尾巴弹出
+  List<int> _prevBody = [];
+  double _glideT = 0; // 当前这一步已经过去的秒数
+  double _glideDur = 0.12; // 滑行补间时长（不超过一个移动周期）
+  double _eatT = 0; // 吃到果实后的“长出一节”动画计时
+
   int get cols => widget.cfg.cols;
   int get rows => widget.cfg.rows;
 
@@ -49,6 +56,10 @@ class _SnakeState extends ArcadeState<SnakeGame> {
     acc = 0;
     stepMs = widget.cfg.startMs;
     eatFlash = 0;
+    _prevBody = List<int>.of(body);
+    _glideT = 0;
+    _glideDur = 0.12;
+    _eatT = 0;
     walls = [];
     if (widget.cfg.maze) {
       for (int r = 4; r < rows - 4; r += 5) {
@@ -83,11 +94,16 @@ class _SnakeState extends ArcadeState<SnakeGame> {
   void step() {
     acc += 16;
     if (eatFlash > 0) eatFlash -= 0.05;
+    _glideT += 0.016;
+    if (_eatT > 0) _eatT = math.max(0, _eatT - 0.016);
     if (acc < stepMs) {
       setState(() {});
       return;
     }
     acc = 0;
+    _prevBody = List<int>.of(body);
+    _glideT = 0;
+    _glideDur = math.max(0.04, math.min(0.12, stepMs / 1000 * 0.85));
     dir = nextDir;
     final head = body.first;
     int r = head ~/ cols, c = head % cols;
@@ -111,6 +127,7 @@ class _SnakeState extends ArcadeState<SnakeGame> {
     if (nh == food) {
       score += 10;
       eatFlash = 1;
+      _eatT = 0.26;
       stepMs = math.max(widget.cfg.minMs, widget.cfg.startMs - score * 0.35);
       _placeFood();
     } else {
@@ -156,16 +173,38 @@ class _SnakeState extends ArcadeState<SnakeGame> {
                   final fr = food ~/ cols, fc = food % cols;
                   final fs = cell * (1 + 0.15 * math.sin(eatFlash * 10));
                   dEmoji(cv, '🍎', Offset((fc + 0.5) * cell, (fr + 0.5) * cell), fs);
-                  // 蛇
+                  // 蛇（v2.0：这一节从上一格平滑滑到当前格）
+                  final glide = _glideDur <= 0 ? 1.0 : (_glideT / _glideDur).clamp(0.0, 1.0);
+                  final gk = easeOutCubic(glide);
+                  Offset gridCenter(int idx) => Offset((idx % cols + 0.5) * cell, (idx ~/ cols + 0.5) * cell);
                   for (int i = 0; i < body.length; i++) {
                     final b = body[i];
-                    final rect = Rect.fromLTWH((b % cols) * cell + 1, (b ~/ cols) * cell + 1, cell - 2, cell - 2);
+                    var center = gridCenter(b);
+                    double scale = 1;
+                    if (_prevBody.isNotEmpty && gk < 1) {
+                      final pi = i < _prevBody.length ? i : _prevBody.length - 1;
+                      final p = _prevBody[pi];
+                      final dx = (b % cols) - (p % cols), dy = (b ~/ cols) - (p ~/ cols);
+                      // 普通一步（相邻格）才做补间；穿墙瞬移和倒退/回到原位（刚长出的尾巴）直接落位
+                      if ((dx.abs() + dy.abs()) == 1) {
+                        center = Offset.lerp(gridCenter(p), center, gk)!;
+                      }
+                    }
+                    if (i == body.length - 1 && _eatT > 0) {
+                      // 刚吃到果实时，新长出来的尾巴由小弹出
+                      scale = 0.4 + 0.6 * easeOutBack(1 - _eatT / 0.26);
+                    }
+                    final sz = cell - 2;
+                    final sc = sz * scale;
+                    final rect = Rect.fromCenter(center: center, width: sc, height: sc);
                     final t = i / math.max(1, body.length);
                     final col = Color.lerp(const Color(0xFF4ADE80), const Color(0xFF0E7490), t)!;
-                    dRect(cv, rect, i == 0 ? const Color(0xFF22C55E) : col, (cell - 2) * 0.35);
-                    if (i == 0) {
-                      dCircle(cv, rect.center + Offset(-cell * 0.16, -cell * 0.1), cell * 0.08, Colors.black87);
-                      dCircle(cv, rect.center + Offset(cell * 0.16, -cell * 0.1), cell * 0.08, Colors.black87);
+                    if (scale > 0.05) {
+                      dRect(cv, rect, i == 0 ? const Color(0xFF22C55E) : col, sc * 0.35);
+                      if (i == 0) {
+                        dCircle(cv, rect.center + Offset(-cell * 0.16 * scale, -cell * 0.1 * scale), cell * 0.08, Colors.black87);
+                        dCircle(cv, rect.center + Offset(cell * 0.16 * scale, -cell * 0.1 * scale), cell * 0.08, Colors.black87);
+                      }
                     }
                   }
                 }),

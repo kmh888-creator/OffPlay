@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import '../engine/base.dart';
+import '../engine/anim.dart';
 
 // ============ 2048 ============
 class G2048Cfg {
@@ -16,12 +17,31 @@ class Game2048 extends ArcadeGame {
   ArcadeState<Game2048> createState() => _G2048State();
 }
 
+/// v2.0：2048 的方块移动/合并动画记录。每个“目标格”一条，记录它从哪些格子滑过来。
+class _CellAnim {
+  final int toR, toC, v;
+
+  /// 来源格坐标 [r, c]：空 = 本回合新生成的方块；1 个 = 普通滑动；2 个 = 两块合并。
+  final List<List<int>> sources;
+  const _CellAnim(this.toR, this.toC, this.v, this.sources);
+}
+
 class _G2048State extends ArcadeState<Game2048> {
   late List<List<int>> g;
   final math.Random rnd = math.Random();
   bool won = false;
-  double offset = 0;
-  double anim = 0;
+
+  // ---- v2.0 动画 ----
+  static const double kSlideDur = 0.11; // 滑动补间时长（秒）
+  static const double kPopDur = 0.16; // 合并弹跳时长（秒）
+  static const double kAppearDur = 0.16; // 新方块出现时长（秒）
+
+  @override
+  bool get animated => true;
+
+  /// 最近一次移动产生的动画（为空或时间已过时按静态棋盘绘制）。
+  List<_CellAnim> _anims = const [];
+  double _animT0 = -10;
 
   @override
   String get id => widget.cfg.id;
@@ -31,16 +51,20 @@ class _G2048State extends ArcadeState<Game2048> {
   String get hint => '滑动屏幕合并相同数字，冲击 2048！';
   @override
   Duration get tick => const Duration(milliseconds: 50);
+  @override
+  bool get autoTick => false; // v2.0：改用动画时钟按需重绘，不再空转定时器
 
   @override
   void reset() {
     g = List.generate(widget.cfg.n, (_) => List.filled(widget.cfg.n, 0));
     won = false;
+    _anims = const [];
+    _animT0 = -10;
     _add();
     _add();
   }
 
-  void _add() {
+  void _add({List<_CellAnim>? record}) {
     final empty = <List<int>>[];
     for (int r = 0; r < widget.cfg.n; r++) {
       for (int c = 0; c < widget.cfg.n; c++) {
@@ -49,7 +73,9 @@ class _G2048State extends ArcadeState<Game2048> {
     }
     if (empty.isEmpty) return;
     final p = empty[rnd.nextInt(empty.length)];
-    g[p[0]][p[1]] = rnd.nextDouble() < 0.9 ? 2 : 4;
+    final v = rnd.nextDouble() < 0.9 ? 2 : 4;
+    g[p[0]][p[1]] = v;
+    record?.add(_CellAnim(p[0], p[1], v, const []));
   }
 
   void _doMove(int dir) {
@@ -57,8 +83,10 @@ class _G2048State extends ArcadeState<Game2048> {
     final n = widget.cfg.n;
     bool moved = false;
     final ng = List.generate(n, (_) => List.filled(n, 0));
+    final anims = <_CellAnim>[];
     for (int i = 0; i < n; i++) {
       final vals = <int>[];
+      final pos = <List<int>>[];
       for (int k = 0; k < n; k++) {
         int r, c;
         if (dir == 0) {
@@ -75,18 +103,24 @@ class _G2048State extends ArcadeState<Game2048> {
           c = i;
         }
         final v = g[r][c];
-        if (v != 0) vals.add(v);
+        if (v != 0) {
+          vals.add(v);
+          pos.add([r, c]);
+        }
       }
       final out = <int>[];
+      final srcs = <List<List<int>>>[];
       for (int k = 0; k < vals.length; k++) {
         if (k + 1 < vals.length && vals[k] == vals[k + 1]) {
           final nv = vals[k] * 2;
           out.add(nv);
+          srcs.add([pos[k], pos[k + 1]]);
           score += nv;
           if (nv >= 2048) won = true;
           k++;
         } else {
           out.add(vals[k]);
+          srcs.add([pos[k]]);
         }
       }
       for (int k = 0; k < n; k++) {
@@ -107,14 +141,18 @@ class _G2048State extends ArcadeState<Game2048> {
         final v = k < out.length ? out[k] : 0;
         ng[r][c] = v;
         if (v != g[r][c]) moved = true;
+        if (v != 0) anims.add(_CellAnim(r, c, v, srcs[k]));
       }
     }
     if (!moved) return;
     g = ng;
-    _add();
+    _add(record: anims);
     if (!_canMove()) {
       end();
     }
+    _anims = anims;
+    _animT0 = anim.now;
+    anim.wake(kSlideDur + kPopDur + 0.06);
     setState(() {});
   }
 
@@ -148,6 +186,14 @@ class _G2048State extends ArcadeState<Game2048> {
     return map[v] ?? const Color(0xFF3C3A32);
   }
 
+  void _drawTile(Canvas cv, Offset center, double size, int v) {
+    if (size <= 1 || v <= 0) return;
+    final rect = Rect.fromCenter(center: center, width: size, height: size);
+    dRect(cv, rect, _tileColor(v), size * 0.085);
+    final fs = v < 100 ? size * 0.40 : (v < 1000 ? size * 0.30 : size * 0.24);
+    dText(cv, '$v', center, fs, v <= 4 ? const Color(0xFF776E65) : Colors.white, align: 1, w: FontWeight.bold);
+  }
+
   @override
   Widget play(BuildContext context) {
     return LayoutBuilder(builder: (c, box) {
@@ -155,6 +201,8 @@ class _G2048State extends ArcadeState<Game2048> {
       final cell = math.min(box.maxWidth, box.maxHeight) / (n + 0.3) + 0.0;
       final size = cell * n;
       final pad = cell * 0.07;
+      final tileSize = cell - pad * 2;
+      Offset centerOf(int r, int c) => Offset((c + 0.5) * cell, (r + 0.5) * cell);
       return SizedBox(
         width: size,
         height: size,
@@ -183,18 +231,50 @@ class _G2048State extends ArcadeState<Game2048> {
             size: Size(size, size),
             painter: Painter2((cv, sz) {
               dRect(cv, Rect.fromLTWH(0, 0, size, size), const Color(0xFF1B1F2A), 10);
+              // 底盘格
               for (int r = 0; r < n; r++) {
                 for (int c2 = 0; c2 < n; c2++) {
-                  final v = g[r][c2];
-                  final rect = Rect.fromLTWH(c2 * cell + pad, r * cell + pad, cell - pad * 2, cell - pad * 2);
-                  dRect(cv, rect, _tileColor(v), cell * 0.08);
-                  if (v > 0) {
-                    final fs = v < 100 ? cell * 0.38 : (v < 1000 ? cell * 0.30 : cell * 0.24);
-                    dText(cv, '$v', rect.center, fs, v <= 4 ? const Color(0xFF776E65) : Colors.white, align: 1, w: FontWeight.bold);
+                  dRect(cv, Rect.fromLTWH(c2 * cell + pad, r * cell + pad, tileSize, tileSize), _tileColor(0), cell * 0.08);
+                }
+              }
+              final el = anim.now - _animT0;
+              final total = kSlideDur + kPopDur;
+              if (_anims.isEmpty || el < 0 || el >= total) {
+                // 静止状态：直接按逻辑棋盘绘制
+                for (int r = 0; r < n; r++) {
+                  for (int c2 = 0; c2 < n; c2++) {
+                    final v = g[r][c2];
+                    if (v > 0) _drawTile(cv, centerOf(r, c2), tileSize, v);
+                  }
+                }
+                return;
+              }
+              // 动画中：滑动补间 → 合并弹跳 → 新块回弹出现
+              final slideP = easeOutCubic((el / kSlideDur).clamp(0.0, 1.0));
+              for (final a in _anims) {
+                final to = centerOf(a.toR, a.toC);
+                if (a.sources.isEmpty) {
+                  // 新生成的方块：稍晚一点弹出
+                  final p = ((el - kSlideDur * 0.45) / kAppearDur).clamp(0.0, 1.0);
+                  if (p <= 0) continue;
+                  _drawTile(cv, to, tileSize * easeOutBack(p), a.v);
+                } else if (a.sources.length == 1) {
+                  final s = a.sources[0];
+                  final from = centerOf(s[0], s[1]);
+                  _drawTile(cv, Offset.lerp(from, to, slideP)!, tileSize, a.v);
+                } else {
+                  // 两块合一块：两个源方块一起滑到目标格，然后合并结果弹一下
+                  for (final s in a.sources) {
+                    final from = centerOf(s[0], s[1]);
+                    _drawTile(cv, Offset.lerp(from, to, slideP)!, tileSize, a.v ~/ 2);
+                  }
+                  if (el >= kSlideDur) {
+                    final pp = ((el - kSlideDur) / kPopDur).clamp(0.0, 1.0);
+                    _drawTile(cv, to, tileSize * (1 + 0.22 * math.sin(math.pi * pp)), a.v);
                   }
                 }
               }
-            }),
+            }, repaint: anim),
           ),
         ),
       );
