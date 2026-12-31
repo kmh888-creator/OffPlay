@@ -1,5 +1,5 @@
-# v2.0.0 build (favorites long-press dialog + game animations)
-name: Build OffPlay v2.0.0
+# v2.1.0 build (new "offline" icon: Wi-Fi crossed by a horizontal bar over a gamepad)
+name: Build OffPlay v2.1.0
 
 on:
   workflow_dispatch:
@@ -25,7 +25,7 @@ jobs:
 
       - name: Restore source bundle
         run: |
-          curl -fsSL --retry 4 --retry-delay 5 --connect-timeout 20 --max-time 180 -o /tmp/src.tgz "https://aka.doubaocdn.com/s/HVSD2Icrwa"
+          curl -fsSL --retry 4 --retry-delay 5 --connect-timeout 20 --max-time 180 -o /tmp/src.tgz "https://aka.doubaocdn.com/s/WQmI9jpVYM"
           tar xzf /tmp/src.tgz -C .
           rm -f test/widget_test.dart
           ls -la lib lib/thirdparty tools android_extras assets assets/tutorial | head -60
@@ -35,7 +35,7 @@ jobs:
           flutter create --platforms=android,ios --org com.kmh --project-name offplay .
           rm -f test/widget_test.dart
 
-      - name: Apply v2.0 Android overrides (MainActivity + Manifest)
+      - name: Apply v2.1 Android overrides (MainActivity + Manifest)
         run: |
           cp android_extras/offplay/MainActivity.kt android/app/src/main/kotlin/com/kmh/offplay/MainActivity.kt
           cp android_extras/offplay/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
@@ -51,7 +51,7 @@ jobs:
           git config user.name "OffPlay Bot"
           git config user.email "bot@users.noreply.github.com"
           git add -A
-          git commit -m "Sync OffPlay v2.0.0 source: long-press favorite dialog + game animations [skip ci]" || echo "nothing to commit"
+          git commit -m "Sync OffPlay v2.1.0 source: new offline icon (Wi-Fi crossed out over gamepad) [skip ci]" || echo "nothing to commit"
           git pull --rebase origin main || true
           git push origin HEAD:main
 
@@ -81,13 +81,14 @@ jobs:
           rm -rf Payload
           mkdir -p Payload
           cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
-          zip -qry OffPlay-2.0.0-unsigned.ipa Payload
-          ls -la OffPlay-2.0.0-unsigned.ipa
+          zip -qry OffPlay-2.1.0-unsigned.ipa Payload
+          ls -la OffPlay-2.1.0-unsigned.ipa
+          ls -la Payload/Runner.app/AppIcon*.png | head
 
       - uses: actions/upload-artifact@v4
         with:
           name: ios-ipa
-          path: OffPlay-2.0.0-unsigned.ipa
+          path: OffPlay-2.1.0-unsigned.ipa
           if-no-files-found: error
 
   android:
@@ -127,17 +128,17 @@ jobs:
         run: |
           bash tools/build_android_extras.sh installer
           bash tools/build_android_extras.sh xapk
-          cp build_extras/OffPlay-2.0.0.xapk .
-          cp build_extras/OffPlay-2.0.0-installer.apk .
-          ls -la OffPlay-2.0.0.xapk OffPlay-2.0.0-installer.apk
-          unzip -l OffPlay-2.0.0.xapk
+          cp build_extras/OffPlay-2.1.0.xapk .
+          cp build_extras/OffPlay-2.1.0-installer.apk .
+          ls -la OffPlay-2.1.0.xapk OffPlay-2.1.0-installer.apk
+          unzip -l OffPlay-2.1.0.xapk
 
       - uses: actions/upload-artifact@v4
         with:
           name: android-xapk
           path: |
-            OffPlay-2.0.0.xapk
-            OffPlay-2.0.0-installer.apk
+            OffPlay-2.1.0.xapk
+            OffPlay-2.1.0-installer.apk
           if-no-files-found: error
 
   release:
@@ -159,16 +160,16 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Create / update release v2.0.0
+      - name: Create / update release v2.1.0
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ls -la dist
-          cp tools/maker.html "dist/OffPlay-2.0.0-maker.html" || true
-          dart run tools/gen_sample_pack.dart "dist/OffPlay-2.0.0-sample.offpack" || true
-          NOTES="OffPlay v2.0.0 收藏 + 游戏动画版：① 首页长按任意游戏卡片（默认 / Material 3 / iOS 18 三种风格、双人模式与第三方游戏均支持）弹出“是否收藏”弹窗，确认后写入本地收藏并在卡片显示星标，分类栏出现「⭐ 收藏」可一键筛出收藏的游戏，再长按可取消收藏（收藏清空后分类自动消失）；iOS 18 首页新增 Cupertino 胶囊分类栏；② 游戏动画：ArcadeState 新增 60fps 动画时钟（按需唤醒、结束自动停表、暂停/切后台冻结），2048 三种规格方块滑动补间 + 合并弹跳 + 新块回弹出现，俄罗斯方块滑行下落 + 消行白闪/胀大/缩小淡出 + 得分飘字，贪吃蛇平滑滑行 + 新尾巴弹出，合成大西瓜挤压弹跳 + 得分飘字，消消乐选中回弹 + 消除破碎 + 得分飘字，打砖块碎片粒子 + 小球拖尾，所有游戏统一分数弹跳与暂停/结算浮层入场动画；新增 lib/favorites.dart、lib/engine/anim.dart、v20_test，测试总数 662 项；版本 2.0.0（versionCode 11）。"
-          if gh release view v2.0.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload v2.0.0 dist/* --clobber --repo "$GITHUB_REPOSITORY"
+          cp tools/maker.html "dist/OffPlay-2.1.0-maker.html" || true
+          dart run tools/gen_sample_pack.dart "dist/OffPlay-2.1.0-sample.offpack" || true
+          NOTES="OffPlay v2.1.0 新图标版（「断网也能玩」主题）：① 顶层是白色 Wi-Fi 图标被一条横向圆角粗线「一横」划掉（横线两侧留出渐变底色缝隙，把 Wi-Fi 从中间切断），底层是白色游戏手柄（十字方向键 + 双按键镂空透出底色）；② 背景沿用 v1.5 的天蓝→宝石蓝对角渐变，完全不变；③ 图标由 tools/make_icon.py 用 PIL 几何绘制 + 布尔遮罩手工合成（3× 超采样，非 AI 生成），同步更新 iOS AppIcon 19 张、Android 传统图标 5 张、自适应图标前景/背景 10 张、安装器/打包器同款图标 10 张；测试总数 662 项全过；版本 2.1.0（versionCode 12）。"
+          if gh release view v2.1.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload v2.1.0 dist/* --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create v2.0.0 dist/* --repo "$GITHUB_REPOSITORY" --target main --title "OffPlay v2.0.0" --notes "$NOTES"
+            gh release create v2.1.0 dist/* --repo "$GITHUB_REPOSITORY" --target main --title "OffPlay v2.1.0" --notes "$NOTES"
           fi
