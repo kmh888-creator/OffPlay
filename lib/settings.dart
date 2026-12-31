@@ -12,7 +12,7 @@ import 'music.dart';
 import 'engine/base.dart';
 import 'theme.dart';
 
-const String kAppVersion = '2.0.0';
+const String kAppVersion = '2.1.0';
 const String kGithubRepo = 'https://github.com/kmh888-creator/OffPlay';
 const String kGithubReleases = 'https://github.com/kmh888-creator/OffPlay/releases';
 const String kFeedbackMail = 'kinglll1311@gmail.com';

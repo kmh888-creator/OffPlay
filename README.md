@@ -16,6 +16,7 @@
 | **v1.8.0** | **真风格 + 精简变种版：① Android「Material 3」改为真正的 Material 3 组件（SliverAppBar.large / SearchBar / ChoiceChip / Card.filled / ListTile / Divider / SegmentedButton 等，Material You `ColorScheme.fromSeed` 可换主题色），iOS「iOS 18」改为真正的 Cupertino 组件（CupertinoPageScaffold / CupertinoSliverNavigationBar 大标题 / CupertinoSearchTextField / CupertinoListSection.insetGrouped / CupertinoListTile / CupertinoSlidingSegmentedControl / CupertinoPageRoute 右滑返回），不再手绘“高仿”；原自绘仿 MIUI 的 miuix 风格已移除（旧配置自动回落默认风格）；② 精简变种：一款游戏的变种不超过 2 个（每族最多 3 款）—— 合成大西瓜 13→3（标准 / 合成饮料 / 极速）、俄罗斯方块 4→3（去掉迷你）、贪吃蛇 4→3（去掉迷宫）；目录变为 单人 116 + 双人 24 = 140 款；新增 `audit_v18_test` 校验组件类型与变种上限** |
 
 | **v2.0.0** | **收藏 + 游戏动画版：① 长按首页任意游戏卡片（默认 / Material 3 / iOS 18 三种风格均支持，双人模式与第三方游戏同样可用）弹出“是否收藏”弹窗（Material `AlertDialog` / iOS `CupertinoAlertDialog`），确认后写入本地收藏并在卡片上显示星标，首页分类栏出现「⭐ 收藏」可一键筛出收藏的游戏，再长按可取消收藏（收藏清空后分类自动消失）；iOS 18 首页新增 Cupertino 胶囊分类栏以支持「⭐ 收藏」筛选；② 为游戏增加动画：`ArcadeState` 新增 60fps 动画时钟 `AnimClock`（`lib/engine/anim.dart`，按需 `wake` 唤醒、动画结束自动停止逐帧重绘，暂停/切后台冻结），`Painter2` 支持 `repaint` 监听；**2048 三种规格**方块滑动补间 + 合并弹跳 + 新块回弹出现，**俄罗斯方块**下落逐格滑行 + 消行白闪/胀大/缩小淡出 + 得分飘字（四行 TETRIS!），**贪吃蛇**每节在格子间平滑滑行 + 新尾巴弹出，**合成大西瓜**投放挤压弹跳 + 合成扩散圆环 + 得分飘字，**消消乐**选中回弹 + 消除破碎淡出 + 得分飘字，**打砖块**砖块碎片粒子 + 小球拖尾；所有游戏统一加入分数变化弹跳、暂停/结算浮层淡入放大回弹、“新纪录！”弹性弹出；新增 `lib/favorites.dart`、`lib/engine/anim.dart`、`test/v20_test.dart`** |
+| **v2.1.0** | **新图标版（「断网也能玩」主题）：顶层是白色 Wi-Fi 图标被一条横向圆角粗线「一横」划掉（横线两侧留出渐变底色缝隙，把 Wi-Fi 从中间切断），底层是白色游戏手柄（十字方向键 + 双按键镂空透出底色），**背景渐变与 v1.5 完全一致**；全部由 `tools/make_icon.py` 用 PIL 几何绘制 + 布尔遮罩手工合成（3× 超采样，不使用任何 AI 生成）；同步更新 iOS AppIcon 19 张、Android 传统图标 5 张、自适应图标前景/背景 10 张，以及安装器 / 打包器同款图标 10 张** |
 ## v1.2.0：第三方游戏
 
 ### 1. 直接体验
@@ -89,6 +90,25 @@ tools/gen_sample_pack.dart         生成示例 .offpack
 test/thirdparty_test.dart          解释器/打包/示例脚本单测
 test/thirdparty_ui_test.dart       ScriptGame 与三个页面的组件测试
 ```
+
+## v2.1.0：全新「断网」图标
+
+### 1. 图标设计（背景不变，自己 P 图，非 AI 生成）
+- **背景**：沿用 v1.5 的天蓝 → 宝石蓝对角渐变（`STOPS` 与 `gradient_fast` 一行未改，像素级保持一致）。
+- **顶层**：白色 Wi-Fi 图标（外 / 中 / 内三条圆弧 + 底部圆点），被一条横向圆角粗线 **「一横」** 划掉——横线两侧留出底色缝隙，把 Wi-Fi 从中间切断，寓意「没有网络也能玩」。
+- **底层**：白色游戏手柄（圆角机身 + 左右握把，十字方向键与两个圆按键做镂空，透出渐变底色），代表离线小游戏。
+- **画法**：`tools/make_icon.py` 全部用 `PIL.ImageDraw` 画几何形状（圆弧扇区多边形、圆角矩形、圆），再用 `ImageChops` 做布尔遮罩合成为一张字形掩膜，叠在渐变背景上；3× 超采样（3072）后 LANCZOS 缩小，边缘干净。
+
+### 2. 同步生成的资源
+| 资源 | 位置 | 说明 |
+| --- | --- | --- |
+| iOS AppIcon | `ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png` | 按 `Contents.json` 生成 19 张，满版不透明 RGB |
+| Android 传统图标 | `android/app/src/main/res/mipmap-{mdpi..xxxhdpi}/ic_launcher.png` | 5 档密度（48–192px），烘焙 squircle 圆角 |
+| Android 自适应图标 | `mipmap-*/ic_launcher_foreground.png` + `ic_launcher_background.png` | 前景缩至 0.70× 居中，圆形/圆角方形启动器遮罩下都不被裁切 |
+| 安装器 / 打包器图标 | `android_extras/{installer,packager}/res/mipmap-*/ic_launcher.png` | 与主图标同款，共 10 张 |
+| 预览图 | `tools/icon_preview/` | `icon_1024_master.png`、`icon_512.png`（XAPK 的 `icon.png`）、`preview_light/dark/adaptive.png` |
+
+重新生成：`python3 tools/make_icon.py --preview`
 
 ## v2.0.0：收藏 · 游戏动画
 

@@ -531,8 +531,8 @@ void main() {
   });
 
   group('v2.0 版本号', () {
-    test('应用版本号升到 2.0.0', () {
-      expect(kAppVersion, '2.0.0');
+    test('应用版本号升到 2.1.0', () {
+      expect(kAppVersion, '2.1.0');
     });
   });
 }

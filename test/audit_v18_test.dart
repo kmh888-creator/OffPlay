@@ -14,7 +14,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('v1.8: 版本号与风格枚举', () {
-    expect(kAppVersion, '2.0.0');
+    expect(kAppVersion, '2.1.0');
     expect(AppStyle.values, [AppStyle.classic, AppStyle.m3, AppStyle.ios18]);
     // Android 只保留默认 + 真 Material 3；iOS 只有默认 + 真 Cupertino（iOS 18）
     expect(kAndroidStyles, [AppStyle.classic, AppStyle.m3]);
