@@ -473,7 +473,7 @@ void main() {
   });
 
   test('v1.9 版本号与目录计数', () {
-    expect(kAppVersion, '2.1.0');
+    expect(kAppVersion, '2.2.0');
     expect(kSingleCount, kGames.length);
     expect(kTwoPlayerCount, kTwoPlayerGames.length);
   });

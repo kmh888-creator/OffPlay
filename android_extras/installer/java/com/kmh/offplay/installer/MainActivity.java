@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         current = this;
         buildUi();
-        log("OffPlay 安装器 v2.1.0 启动");
+        log("OffPlay 安装器 v2.2.0 启动");
         log("将依次安装：" + LABELS[0] + "、" + LABELS[1]);
 
         if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {

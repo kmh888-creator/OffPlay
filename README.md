@@ -17,6 +17,7 @@
 
 | **v2.0.0** | **收藏 + 游戏动画版：① 长按首页任意游戏卡片（默认 / Material 3 / iOS 18 三种风格均支持，双人模式与第三方游戏同样可用）弹出“是否收藏”弹窗（Material `AlertDialog` / iOS `CupertinoAlertDialog`），确认后写入本地收藏并在卡片上显示星标，首页分类栏出现「⭐ 收藏」可一键筛出收藏的游戏，再长按可取消收藏（收藏清空后分类自动消失）；iOS 18 首页新增 Cupertino 胶囊分类栏以支持「⭐ 收藏」筛选；② 为游戏增加动画：`ArcadeState` 新增 60fps 动画时钟 `AnimClock`（`lib/engine/anim.dart`，按需 `wake` 唤醒、动画结束自动停止逐帧重绘，暂停/切后台冻结），`Painter2` 支持 `repaint` 监听；**2048 三种规格**方块滑动补间 + 合并弹跳 + 新块回弹出现，**俄罗斯方块**下落逐格滑行 + 消行白闪/胀大/缩小淡出 + 得分飘字（四行 TETRIS!），**贪吃蛇**每节在格子间平滑滑行 + 新尾巴弹出，**合成大西瓜**投放挤压弹跳 + 合成扩散圆环 + 得分飘字，**消消乐**选中回弹 + 消除破碎淡出 + 得分飘字，**打砖块**砖块碎片粒子 + 小球拖尾；所有游戏统一加入分数变化弹跳、暂停/结算浮层淡入放大回弹、“新纪录！”弹性弹出；新增 `lib/favorites.dart`、`lib/engine/anim.dart`、`test/v20_test.dart`** |
 | **v2.1.0** | **新图标版（「断网也能玩」主题）：顶层是白色 Wi-Fi 图标被一条横向圆角粗线「一横」划掉（横线两侧留出渐变底色缝隙，把 Wi-Fi 从中间切断），底层是白色游戏手柄（十字方向键 + 双按键镂空透出底色），**背景渐变与 v1.5 完全一致**；全部由 `tools/make_icon.py` 用 PIL 几何绘制 + 布尔遮罩手工合成（3× 超采样，不使用任何 AI 生成）；同步更新 iOS AppIcon 19 张、Android 传统图标 5 张、自适应图标前景/背景 10 张，以及安装器 / 打包器同款图标 10 张** |
+| **v2.2.0** | **每游戏独立界面皮肤版：调研 2025–2026 主流同类游戏热度榜与界面（Block Blast、羊了个羊、开心消消乐、地铁跑酷、现代俄罗斯方块手游、贪吃蛇大作战、8 Ball Pool、合成大西瓜、Vita Mahjong 等），新增 `lib/engine/skin.dart`（`GameSkin` 皮肤模型 + 13 种 HUD 布局 `HudStyle` + 14 种背景底纹 `DecoKind`，56 款重点游戏逐款手工调校，其余 84 款按皮肤族程序化生成）与 `lib/engine/skin_view.dart`（`SkinBackdrop` 渐变+底纹背景、`SkinTopBar` 顶栏、`SkinHud` 13 种得分栏）；140 款游戏全部换上互不重复的独立界面（背景渐变 / 得分栏 / 顶栏按钮 / 底纹 / 浮层配色各不相同），`ArcadeState` 统一接入新骨架，第三方脚本游戏使用紫色星空兜底皮肤；新增 `test/v22_test.dart`** |
 ## v1.2.0：第三方游戏
 
 ### 1. 直接体验
@@ -91,6 +92,30 @@ test/thirdparty_test.dart          解释器/打包/示例脚本单测
 test/thirdparty_ui_test.dart       ScriptGame 与三个页面的组件测试
 ```
 
+## v2.2.0：每款游戏独立界面
+
+### 1. 调研依据（同类游戏热度排行 + 界面参考）
+- 2025 全球手游下载榜（AppMagic / Sensor Tower）：Block Blast!、Subway Surfers（地铁跑酷）、Ludo King、Vita Mahjong、8 Ball Pool、Candy Crush、Snake Clash 等；
+- 微信小游戏 2025-11/12 畅玩榜：《羊了个羊：星球》、《抓大鹅》、《俄罗斯方块拼图》、《打个螺丝》等；
+- 逐款查阅界面截图后归纳出 13 种 HUD、14 种底纹。
+
+### 2. 皮肤系统
+| 组件 | 说明 |
+| --- | --- |
+| `lib/engine/skin.dart` | `GameSkin`（bg 渐变 / panel 卡片 / accent 强调色 / accent2 / onBg / onPanel / onAccent / radius / dark / hud / deco / signature）；`HudStyle` 13 种：candyPills（Block Blast·合成大西瓜）、neonFrame（俄罗斯方块）、grassBoard（羊了个羊）、subwayHud（地铁跑酷·贪吃蛇大作战）、candyRibbon（开心消消乐）、flipBoard（台球·体育）、paperLine（数独·纸面）、goldFelt（纸牌·麻将）、spaceHud（太空射击）、cabinet（吃豆人·街机）、woodSign（休闲田园）、glassPill（简约现代）、splitVs（双人同屏）；`DecoKind` 14 种底纹 |
+| `lib/engine/skin_view.dart` | `SkinBackdrop` 渐变 + 14 种 `CustomPainter` 底纹；`SkinTopBar` 返回（系统 `BackButton`）/ 暂停 / 重开 + 标题；`SkinHud` 13 种得分栏（数值变化弹跳） |
+| 分配规则 | `GameSkin.of(id)`：56 款重点游戏查 `kCuratedSkins` 手工调校，其余按皮肤族（syn/pk/cube/pz/xx/jj/xc/qp/vs）自动生成，140 款 `signature` 互不重复；未知 / 第三方 id 走 `GameSkin.fallback` 紫色星空 |
+| 接入 | `ArcadeState.build` 改为 `SkinBackdrop → SkinTopBar → SkinHud → 提示 → 游戏画布`，暂停 / 结算浮层使用皮肤配色、圆角、按钮色；得分变化弹跳、浮层入场动画全部保留 |
+| 兼容 | 保留 `ArcadeState.skin` getter；第三方 `ScriptGame` 页面同样套用兜底皮肤并通过页面返回按钮（系统 BackButton）返回 |
+
+### 3. 源码位置（v2.2.0 新增/修改）
+```
+lib/engine/skin.dart                  GameSkin / HudStyle / DecoKind / kCuratedSkins / 自动生成表
+lib/engine/skin_view.dart             SkinBackdrop / SkinTopBar / SkinHud / 底纹绘制
+lib/engine/base.dart                  ArcadeState 接入皮肤骨架与浮层配色
+test/v22_test.dart                    140 款皮肤唯一性 / 13 种 HUD / 14 种底纹 / 全部游戏页面渲染（13 项）
+```
+
 ## v2.1.0：全新「断网」图标
 
 ### 1. 图标设计（背景不变，自己 P 图，非 AI 生成）
@@ -156,6 +181,7 @@ lib/games/suika.dart                 合成大西瓜挤压回弹、得分飘字
 lib/games/match.dart                 消消乐选中回弹、消除破碎、得分飘字
 lib/games/arcade.dart                打砖块碎片粒子、小球拖尾
 test/v20_test.dart                   收藏存储/三种风格长按弹窗/双人模式/窄屏/动画时钟/各游戏动画回归（21 项）
+test/v22_test.dart                   140 款皮肤唯一性/13 种 HUD/14 种底纹/全部游戏页面渲染（13 项）
 ```
 
 ## v1.9.0：退后台贴图修复 · 游戏音乐

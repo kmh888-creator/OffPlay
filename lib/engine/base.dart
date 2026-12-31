@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'anim.dart';
+import 'skin.dart';
+import 'skin_view.dart';
 
 /// 本地持久化：最高分、游玩次数（纯本地，无网络）。
 class AppState {
@@ -250,88 +252,61 @@ abstract class ArcadeState<T extends ArcadeGame> extends State<T> with WidgetsBi
     }
   }
 
+  /// v2.2：本游戏的界面皮肤（顶栏 / 得分栏 / 背景渐变 / 底纹 / 浮层配色）。
+  GameSkin get skin => GameSkin.of(id);
+
   @override
   Widget build(BuildContext context) {
-    final th = Theme.of(context);
-    final cs = th.colorScheme;
-    final bg = bgColor ?? th.scaffoldBackgroundColor;
-    final fg = cs.onSurface;
-    final sub = fg.withValues(alpha: 0.62);
+    final sk = skin;
     return Scaffold(
-      backgroundColor: bg,
-      appBar: AppBar(
-        title: Text(title),
-        actions: [
-          IconButton(
-            tooltip: '暂停',
-            icon: Icon(paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
-            onPressed: over ? null : _togglePause,
-          ),
-          IconButton(tooltip: '重新开始', icon: const Icon(Icons.refresh_rounded), onPressed: restart),
-        ],
-      ),
-      body: Stack(
-        children: [
-          Column(
+      backgroundColor: sk.bg.last,
+      body: SkinBackdrop(
+        skin: sk,
+        child: SafeArea(
+          bottom: false,
+          child: Stack(
             children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                child: Row(
-                  children: [
-                    if (showScore) _stat(scoreLabel, '$score'),
-                    if (showScore) const SizedBox(width: 16),
-                    _stat('最高', '$best'),
-                    const Spacer(),
-                  ],
-                ),
-              ),
-              if (hint.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: Text(hint, style: TextStyle(fontSize: 12, height: 1.25, color: sub), maxLines: 3, overflow: TextOverflow.ellipsis),
+              Column(
+                children: [
+                  SkinTopBar(
+                    skin: sk,
+                    title: title,
+                    paused: paused,
+                    over: over,
+                    onBack: () => Navigator.of(context).maybePop(),
+                    onPause: _togglePause,
+                    onRestart: restart,
                   ),
-                ),
-              Expanded(child: Center(child: ResumeAware(child: play(context)))),
+                  SkinHud(skin: sk, label: scoreLabel, score: score, best: best, showScore: showScore),
+                  if (hint.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: Text(
+                          hint,
+                          style: TextStyle(fontSize: 12, height: 1.25, color: sk.onBg.withValues(alpha: 0.78)),
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  Expanded(child: Center(child: ResumeAware(child: play(context)))),
+                ],
+              ),
+              if (over) _overlay(false, sk),
+              if (paused && !over) _overlay(true, sk),
             ],
           ),
-          if (over) _overlay(false),
-          if (paused && !over) _overlay(true),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _stat(String label, String v) {
-    final fg = Theme.of(context).colorScheme.onSurface;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
-      children: [
-        Text('$label ', style: TextStyle(fontSize: 13, color: fg.withValues(alpha: 0.6))),
-        // v2.0：数值变化时弹跳放大再回落（所有游戏统一生效）
-        TweenAnimationBuilder<double>(
-          key: ValueKey<String>('stat-$label-$v'),
-          tween: Tween<double>(begin: 0, end: 1),
-          duration: const Duration(milliseconds: 280),
-          curve: Curves.easeOutBack,
-          builder: (c, t, child) => Transform.scale(
-            scale: 1 + 0.28 * (1 - t),
-            alignment: Alignment.centerLeft,
-            child: child,
-          ),
-          child: Text(v, style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: fg)),
-        ),
-      ],
-    );
-  }
-
-  Widget _overlay(bool isPause) {
-    final th = Theme.of(context);
-    final cs = th.colorScheme;
-    final fg = cs.onSurface;
-    final card = th.cardColor;
+  Widget _overlay(bool isPause, GameSkin sk) {
+    final fg = sk.onPanel;
+    final cardRadius = sk.radius < 18 ? 18.0 : sk.radius + 4;
+    final btnRadius = sk.radius >= 22 ? 26.0 : 12.0;
     // v2.0：浮层入场动画（遮罩淡入 + 卡片由小到大回弹 + 新纪录徽章弹出）
     return Positioned.fill(
       key: ValueKey<String>(isPause ? 'overlay-pause' : 'overlay-over'),
@@ -351,7 +326,12 @@ abstract class ArcadeState<T extends ArcadeGame> extends State<T> with WidgetsBi
             child: Container(
               width: 280,
               padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(20)),
+              decoration: BoxDecoration(
+                color: sk.panel,
+                borderRadius: BorderRadius.circular(cardRadius),
+                border: Border.all(color: sk.accent.withValues(alpha: 0.75), width: 1.6),
+                boxShadow: [BoxShadow(color: sk.accent.withValues(alpha: 0.35), blurRadius: 18, spreadRadius: 1)],
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -360,7 +340,7 @@ abstract class ArcadeState<T extends ArcadeGame> extends State<T> with WidgetsBi
                     duration: const Duration(milliseconds: 420),
                     curve: Curves.easeOutBack,
                     builder: (c, t, child) => Transform.scale(scale: 0.6 + 0.4 * t, child: child),
-                    child: Text(isPause ? '已暂停' : (resultMsg ?? overTitle), textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: fg)),
+                    child: Text(isPause ? '已暂停' : (resultMsg ?? overTitle), textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: fg)),
                   ),
                   if (!isPause && endDetail != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(endDetail!, textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: fg.withValues(alpha: 0.7)))),
                   const SizedBox(height: 12),
@@ -375,11 +355,33 @@ abstract class ArcadeState<T extends ArcadeGame> extends State<T> with WidgetsBi
                     ),
                   const SizedBox(height: 16),
                   if (isPause)
-                    FilledButton(onPressed: _togglePause, child: const Text('继续游戏'))
+                    FilledButton(
+                      onPressed: _togglePause,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: sk.accent,
+                        foregroundColor: sk.onAccent,
+                        minimumSize: const Size(180, 44),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(btnRadius)),
+                      ),
+                      child: const Text('继续游戏'),
+                    )
                   else
-                    FilledButton(onPressed: restart, child: const Text('再来一局')),
+                    FilledButton(
+                      onPressed: restart,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: sk.accent,
+                        foregroundColor: sk.onAccent,
+                        minimumSize: const Size(180, 44),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(btnRadius)),
+                      ),
+                      child: const Text('再来一局'),
+                    ),
                   const SizedBox(height: 4),
-                  TextButton(onPressed: () => Navigator.of(context).maybePop(), child: const Text('返回列表')),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    style: TextButton.styleFrom(foregroundColor: fg.withValues(alpha: 0.72)),
+                    child: const Text('返回列表'),
+                  ),
                 ],
               ),
             ),
