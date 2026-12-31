@@ -1,4 +1,4 @@
-name: Build OffPlay v1.6.0 (r3)
+name: Build OffPlay v1.7.0 (r1)
 
 on:
   workflow_dispatch:
@@ -24,7 +24,7 @@ jobs:
 
       - name: Restore source bundle
         run: |
-          curl -fsSL --retry 4 --retry-delay 5 --connect-timeout 20 --max-time 180 -o /tmp/src.tgz "https://aka.doubaocdn.com/s/ByUgFvCPUf"
+          curl -fsSL --retry 4 --retry-delay 5 --connect-timeout 20 --max-time 180 -o /tmp/src.tgz "https://aka.doubaocdn.com/s/53hHTBUPFd"
           tar xzf /tmp/src.tgz -C .
           rm -f test/widget_test.dart
           ls -la lib lib/thirdparty tools android_extras assets assets/tutorial | head -60
@@ -34,7 +34,7 @@ jobs:
           flutter create --platforms=android,ios --org com.kmh --project-name offplay .
           rm -f test/widget_test.dart
 
-      - name: Apply v1.6 Android overrides (MainActivity + Manifest)
+      - name: Apply v1.7 Android overrides (MainActivity + Manifest)
         run: |
           cp android_extras/offplay/MainActivity.kt android/app/src/main/kotlin/com/kmh/offplay/MainActivity.kt
           cp android_extras/offplay/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
@@ -50,7 +50,7 @@ jobs:
           git config user.name "OffPlay Bot"
           git config user.email "bot@users.noreply.github.com"
           git add -A
-          git commit -m "Sync OffPlay v1.6.0 source: developer page + packager APK + installer + XAPK [skip ci]" || echo "nothing to commit"
+          git commit -m "Sync OffPlay v1.7.0 source: 6-round bugfix pass + narrow-screen tests [skip ci]" || echo "nothing to commit"
           git pull --rebase origin main || true
           git push origin HEAD:main
 
@@ -80,13 +80,13 @@ jobs:
           rm -rf Payload
           mkdir -p Payload
           cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
-          zip -qry OffPlay-1.6.0-unsigned.ipa Payload
-          ls -la OffPlay-1.6.0-unsigned.ipa
+          zip -qry OffPlay-1.7.0-unsigned.ipa Payload
+          ls -la OffPlay-1.7.0-unsigned.ipa
 
       - uses: actions/upload-artifact@v4
         with:
           name: ios-ipa
-          path: OffPlay-1.6.0-unsigned.ipa
+          path: OffPlay-1.7.0-unsigned.ipa
           if-no-files-found: error
 
   android:
@@ -126,17 +126,17 @@ jobs:
         run: |
           bash tools/build_android_extras.sh installer
           bash tools/build_android_extras.sh xapk
-          cp build_extras/OffPlay-1.6.0.xapk .
-          cp build_extras/OffPlay-1.6.0-installer.apk .
-          ls -la OffPlay-1.6.0.xapk OffPlay-1.6.0-installer.apk
-          unzip -l OffPlay-1.6.0.xapk
+          cp build_extras/OffPlay-1.7.0.xapk .
+          cp build_extras/OffPlay-1.7.0-installer.apk .
+          ls -la OffPlay-1.7.0.xapk OffPlay-1.7.0-installer.apk
+          unzip -l OffPlay-1.7.0.xapk
 
       - uses: actions/upload-artifact@v4
         with:
           name: android-xapk
           path: |
-            OffPlay-1.6.0.xapk
-            OffPlay-1.6.0-installer.apk
+            OffPlay-1.7.0.xapk
+            OffPlay-1.7.0-installer.apk
           if-no-files-found: error
 
   release:
@@ -158,16 +158,16 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Create / update release v1.6.0
+      - name: Create / update release v1.7.0
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ls -la dist
-          cp tools/maker.html "dist/OffPlay-1.6.0-maker.html" || true
-          dart run tools/gen_sample_pack.dart "dist/OffPlay-1.6.0-sample.offpack" || true
-          NOTES="OffPlay v1.6.0 开发者工具版：① 设置新增「开发者」页，可直接打开打包器；② Android 打包器独立成隐藏 APK（com.kmh.offplay.packager，桌面无入口，只能从 OffPlay 打开），内嵌新手图文教程、3 个模板、试玩与导出 .offpack；③ Android 端改为交付 XAPK（内含 OffPlay + 打包器两个 APK）+ 自研 OffPlay 安装器 APK（打开即自动安装、分块写入显示进度、装完自动卸载自己）；④ iOS 端打包器直接内置；⑤ 新增 4 张教程插画与图文教程。"
-          if gh release view v1.6.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload v1.6.0 dist/* --clobber --repo "$GITHUB_REPOSITORY"
+          cp tools/maker.html "dist/OffPlay-1.7.0-maker.html" || true
+          dart run tools/gen_sample_pack.dart "dist/OffPlay-1.7.0-sample.offpack" || true
+          NOTES="OffPlay v1.7.0 六轮 bug 修复版：① 修复涂鸦跳跃平台碰撞坐标混用（镜头移动后落点偏低、在平台下方凭空弹起）；② 修复螺旋跳跃缺口相位跳变、冰面滑行兜底关卡宝石不可达、麻将消消乐/连连看/倒水排序随机死局；③ 修复 OffScript 递归上限失效、设置页游戏数量写死过期、提示文字窄屏截断；④ 修复 320dp 窄屏首页标题/网格卡片与俄罗斯方块按钮溢出；⑤ 新增窄屏布局回归测试与所有游戏 ID 一致性审计测试，测试总数 667 项；⑥ 版本 1.7.0（versionCode 8）。"
+          if gh release view v1.7.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload v1.7.0 dist/* --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create v1.6.0 dist/* --repo "$GITHUB_REPOSITORY" --target main --title "OffPlay v1.6.0" --notes "$NOTES"
+            gh release create v1.7.0 dist/* --repo "$GITHUB_REPOSITORY" --target main --title "OffPlay v1.7.0" --notes "$NOTES"
           fi
