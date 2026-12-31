@@ -25,7 +25,7 @@ jobs:
 
       - name: Restore source bundle
         run: |
-          curl -fsSL --retry 4 --retry-delay 5 --connect-timeout 20 --max-time 180 -o /tmp/src.tgz "https://aka.doubaocdn.com/s/H81U8KMUSP"
+          curl -fsSL --retry 4 --retry-delay 5 --connect-timeout 20 --max-time 180 -o /tmp/src.tgz "https://aka.doubaocdn.com/s/0hj6sKNEee"
           tar xzf /tmp/src.tgz -C .
           rm -f test/widget_test.dart
           ls -la lib lib/thirdparty tools android_extras assets assets/tutorial | head -60
@@ -167,7 +167,7 @@ jobs:
           ls -la dist
           cp tools/maker.html "dist/OffPlay-2.2.0-maker.html" || true
           dart run tools/gen_sample_pack.dart "dist/OffPlay-2.2.0-sample.offpack" || true
-          NOTES="OffPlay v2.2.0 每游戏独立界面版：调研 2025–2026 主流同类游戏热度排行与界面截图（Block Blast!、羊了个羊、开心消消乐、地铁跑酷、现代俄罗斯方块手游、贪吃蛇大作战、8 Ball Pool、合成大西瓜、Vita Mahjong 等），新增皮肤系统 lib/engine/skin.dart + lib/engine/skin_view.dart：GameSkin 皮肤模型、13 种 HUD 布局（candyPills / neonFrame / grassBoard / subwayHud / candyRibbon / flipBoard / paperLine / goldFelt / spaceHud / cabinet / woodSign / glassPill / splitVs）、14 种背景底纹；56 款重点游戏逐款手工调校，其余 84 款按皮肤族自动生成，140 款游戏全部换上互不重复的独立界面（背景渐变 / 得分栏 / 顶栏 / 底纹 / 浮层配色各不相同），第三方脚本游戏使用紫色星空兜底皮肤；顶栏统一为返回（系统 BackButton）/ 暂停 / 重新开始 + 标题；修复 320dp 窄屏得分栏溢出；新增 test/v22_test.dart，自动化测试总数 675 项全过；版本 2.2.0（versionCode 13）。"
+          NOTES="OffPlay v2.2.0 每游戏独立界面版：调研 2025–2026 主流同类游戏热度排行与界面截图（Block Blast!、羊了个羊、开心消消乐、地铁跑酷、现代俄罗斯方块手游、贪吃蛇大作战、8 Ball Pool、合成大西瓜、Vita Mahjong 等），新增皮肤系统 lib/engine/skin.dart + lib/engine/skin_view.dart：GameSkin 皮肤模型、13 种 HUD 布局（candyPills / neonFrame / grassBoard / subwayHud / candyRibbon / flipBoard / paperLine / goldFelt / spaceHud / cabinet / woodSign / glassPill / splitVs）、14 种背景底纹；56 款重点游戏逐款手工调校，其余 84 款按皮肤族自动生成，140 款游戏全部换上互不重复的独立界面（背景渐变 / 得分栏 / 顶栏 / 底纹 / 浮层配色各不相同），合成大西瓜三款容器底色/边线/飘字跟随皮肤，第三方脚本游戏使用紫色星空兜底皮肤；顶栏统一为返回（系统 BackButton）/ 暂停 / 重新开始 + 标题；修复 320dp 窄屏得分栏溢出；新增 test/v22_test.dart，自动化测试总数 675 项全过；版本 2.2.0（versionCode 13）。"
           if gh release view v2.2.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload v2.2.0 dist/* --clobber --repo "$GITHUB_REPOSITORY"
           else
