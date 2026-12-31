@@ -9,7 +9,7 @@ void main() {
       cats[g.cat] = (cats[g.cat] ?? 0) + 1;
     }
     print('SINGLE GAMES: ${kGames.length}  CATS: $cats');
-    expect(kGames.length, greaterThanOrEqualTo(100));
+    expect(kGames.length, greaterThanOrEqualTo(125));
     expect(ids.toSet().length, ids.length);
   });
 
@@ -20,7 +20,7 @@ void main() {
       cats[g.cat] = (cats[g.cat] ?? 0) + 1;
     }
     print('TWO-PLAYER GAMES: ${kTwoPlayerGames.length}  CATS: $cats');
-    expect(kTwoPlayerGames.length, greaterThanOrEqualTo(10));
+    expect(kTwoPlayerGames.length, greaterThanOrEqualTo(20));
     expect(ids.toSet().length, ids.length);
     expect(kTwoPlayerGames.every((g) => g.twoP), isTrue);
   });

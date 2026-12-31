@@ -3,7 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'theme.dart';
 import 'thirdparty_pages.dart';
 
-const String kAppVersion = '1.3.0';
+const String kAppVersion = '1.4.0';
 const String kGithubRepo = 'https://github.com/kmh888-creator/OffPlay';
 const String kGithubReleases = 'https://github.com/kmh888-creator/OffPlay/releases';
 const String kFeedbackMail = 'kinglll1311@gmail.com';

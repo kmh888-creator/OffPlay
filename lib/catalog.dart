@@ -16,6 +16,10 @@ import 'games/think.dart';
 import 'games/extra.dart';
 import 'games/twoplayer_arcade.dart';
 import 'games/twoplayer_board.dart';
+import 'games/pack14_single_a.dart';
+import 'games/pack14_single_b.dart';
+import 'games/pack14_single_c.dart';
+import 'games/pack14_two.dart';
 import 'thirdparty/pack.dart';
 import 'thirdparty/script_game.dart';
 
@@ -110,6 +114,33 @@ final List<GameEntry> kGames = [
   GameEntry('number_order', '数字排序', '益智', '🔢', () => NumberOrderGame(), desc: '快速按序点数字'),
   GameEntry('math_quiz', '心算挑战', '益智', '➗', () => MathQuizGame(), desc: '60 秒口算竞速'),
   GameEntry('reaction', '反应测试', '益智', '⚡', () => ReactionGame(), desc: '测试你的反应毫秒数'),
+  // ---------- v1.4.0 新增单人游戏（26 款） ----------
+  GameEntry('stick_hero', '棍子英雄', '休闲', '🥢', () => const StickHeroGame(), desc: '按住伸长棍子，刚好搭到下一块平台'),
+  GameEntry('hill_climb', '登山赛车', '街机', '🚗', () => const HillClimbGame(), desc: '按住油门翻山越岭，别耗光汽油'),
+  GameEntry('cut_rope', '割绳子', '益智', '✂️', () => const CutRopeGame(), desc: '割断绳子让糖果落进小怪兽嘴里'),
+  GameEntry('bomber', '炸弹人', '街机', '💣', () => const BomberGame(), desc: '放炸弹炸敌人、炸开木箱过关'),
+  GameEntry('frogger', '青蛙过河', '街机', '🐸', () => const FroggerGame(), desc: '躲开汽车、踩着木头过河'),
+  GameEntry('gold_miner', '黄金矿工', '休闲', '⛏️', () => const GoldMinerGame(), desc: '点击放钩子，抓金矿和钻石'),
+  GameEntry('missile_cmd', '导弹防御', '街机', '🚀', () => const MissileCmdGame(), desc: '点击天空拦截落向城市的导弹'),
+  GameEntry('lander', '登月舱', '街机', '🛸', () => const LanderGame(), desc: '控制推力，稳稳停在停机坪上'),
+  GameEntry('copter', '直升机穿洞', '跑酷', '🚁', () => const CopterGame(), desc: '按住上升、松开下降，穿越岩洞'),
+  GameEntry('ski', '滑雪大冒险', '跑酷', '⛷️', () => const SkiGame(), desc: '左右滑动躲开松树和岩石'),
+  GameEntry('triple_tile', '三消堆叠', '消消乐', '🎴', () => const TripleTileGame(), desc: '点击未被压住的牌，三张相同消除'),
+  GameEntry('laser', '激光反射', '益智', '🔦', () => const LaserGame(), desc: '旋转镜子，把激光引到全部靶子'),
+  GameEntry('bottle_flip', '瓶子翻转', '休闲', '🍾', () => const BottleFlipGame(), desc: '蓄力松手，让瓶子翻一圈稳稳落地'),
+  GameEntry('color_switch', '颜色切换', '街机', '🎨', () => const ColorSwitchGame(), desc: '点击切换小球颜色，颜色一致才能穿过'),
+  GameEntry('helix_jump', '螺旋跳跃', '街机', '🌀', () => const HelixJumpGame(), desc: '看准缺口穿过旋转平台，一直往下跳'),
+  GameEntry('penalty', '点球大战', '休闲', '⚽', () => const PenaltyGame(), desc: '点击球门内位置射门，骗过守门员'),
+  GameEntry('pool', '台球', '休闲', '🎱', () => const PoolGame(), desc: '向后拖动蓄力，把 15 颗彩球打进袋'),
+  GameEntry('tower_defense', '塔防', '街机', '🏰', () => const TowerDefenseGame(), desc: '建塔升级，挡住一波波敌人'),
+  GameEntry('peg_solitaire', '孔明棋', '益智', '🪵', () => const PegSolitaireGame(), desc: '跳过相邻棋子把它吃掉，只剩一颗才算赢'),
+  GameEntry('battleship', '海战棋', '棋牌', '🚢', () => const BattleshipGame(), desc: '人机对轰，击沉敌方 5 艘战舰'),
+  GameEntry('hangman', '猜单词', '益智', '🔤', () => const HangmanGame(), desc: '猜字母拼出英语单词，错 6 次结束'),
+  GameEntry('mahjong', '麻将消消乐', '消消乐', '🀄', () => const MahjongGame(), desc: '点击两张没被压住的相同牌即可消除'),
+  GameEntry('number_match', '数字配对', '消消乐', '🔟', () => const NumberMatchGame(), desc: '相同或相加为 10 的数字配对消除'),
+  GameEntry('flood_fill', '颜色填充', '益智', '🖌️', () => const FloodFillGame(), desc: '用有限步数把整块棋盘染成同一种颜色'),
+  GameEntry('ice_slide', '冰面滑行', '益智', '🐧', () => const IceSlideGame(), desc: '企鹅滑到撞墙才停，吃光宝石进终点'),
+  GameEntry('claw_machine', '抓娃娃机', '休闲', '🧸', () => const ClawMachineGame(), desc: '移动爪子下爪，抓中娃娃带回家'),
 ];
 
 /// 双人模式：仅包含适合两人在同一台设备上游玩的纯单机小游戏。
@@ -128,6 +159,17 @@ final List<GameEntry> kTwoPlayerGames = [
   GameEntry('p2_othello', '双人黑白棋', '棋牌', '⚪', () => const Othello2Game(), desc: '夹子翻转，多子者胜', twoP: true),
   GameEntry('p2_connect4', '双人四子棋', '棋牌', '🔴', () => const Connect4_2Game(), desc: '轮流落子连成四子', twoP: true),
   GameEntry('p2_memory', '双人记忆翻牌', '棋牌', '🃏', () => const Memory2Game(), desc: '轮流翻牌，配对多者胜', twoP: true),
+  // ---------- v1.4.0 新增双人游戏（10 款） ----------
+  GameEntry('p2_sumo', '双人相扑', '对战', '🥋', () => const Sumo2Game(), desc: '左下有玩家1、右下有玩家2的摇杆：把对手顶出圆形土台，三局两胜', twoP: true),
+  GameEntry('p2_breakout', '双人打砖块', '对战', '🧱', () => const Breakout2Game(), desc: '上下分屏各打各的砖块，先清空自己砖块的一方获胜', twoP: true),
+  GameEntry('p2_collect', '双人抢金币', '对战', '🪙', () => const Collect2Game(), desc: '双摇杆同场抢金币，30 秒内抢到更多金币的人获胜', twoP: true),
+  GameEntry('p2_dots', '双人点点围地', '棋牌', '🔲', () => const Dots2Game(), desc: '轮流在两点之间画线，围出格子多者胜', twoP: true),
+  GameEntry('p2_basketball', '双人投篮对决', '对战', '🏀', () => const Basket2Game(), desc: '点自己半屏让力量条停在绿区出手，先到 15 分获胜', twoP: true),
+  GameEntry('p2_whack', '双人打地鼠', '对战', '🐹', () => const Whack2Game(), desc: '上下两块草地各敲各的，30 秒内敲中更多的人获胜', twoP: true),
+  GameEntry('p2_bomber', '双人炸弹人', '对战', '🧨', () => const Bomber2Game(), desc: '在同一张地图放炸弹互相炸，先得 3 分获胜', twoP: true),
+  GameEntry('p2_racer', '双人飙车', '对战', '🏎️', () => const Racer2Game(), desc: '左右分屏变道躲车流，谁先撞车对手得分', twoP: true),
+  GameEntry('p2_bubbles', '双人泡泡对决', '对战', '🫧', () => const Bubbles2Game(), desc: '左右分屏各打各的泡泡，谁先堆到底线对手得分', twoP: true),
+  GameEntry('p2_math_race', '双人心算竞速', '棋牌', '🧠', () => const MathRace2Game(), desc: '同一道心算题谁先答对得分，先到 7 分获胜', twoP: true),
 ];
 
 String _suikaIcon(String last) => last;

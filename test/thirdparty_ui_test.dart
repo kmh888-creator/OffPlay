@@ -49,7 +49,7 @@ void main() {
     await tester.pump();
     expect(find.text('第三方游戏'), findsOneWidget);
     expect(find.text('导出游戏'), findsOneWidget);
-    expect(find.textContaining('v1.3.0'), findsWidgets);
+    expect(find.textContaining('v1.4.0'), findsWidgets);
   });
 
   testWidgets('第三方游戏页显示已导入列表、可进入游戏、可删除', (tester) async {
