@@ -269,24 +269,33 @@ class _SuikaState extends ArcadeState<SuikaGame> {
 
   void _paint(Canvas cv) {
     final cfg = widget.cfg;
+    // v2.2：容器配色跟随本游戏皮肤（浅色皮肤用奶油底 + 果色描边，参考原版合成大西瓜）。
+    final sk = skin;
+    final light = !sk.dark;
+    final boardBg = light ? Color.lerp(sk.bg.last, Colors.white, 0.55)! : const Color(0xFF141A26);
+    final wallColor = light ? sk.accent2.withValues(alpha: 0.55) : const Color(0x335B8DEF);
+    final dashBase = light ? sk.onBg.withValues(alpha: 0.28) : const Color(0x33FFFFFF);
+    final guide = light ? sk.onBg.withValues(alpha: 0.12) : const Color(0x22FFFFFF);
+    final capColor = light ? sk.onBg.withValues(alpha: 0.55) : Colors.white38;
+    final floatColor = light ? sk.accent2 : const Color(0xFFFFF59D);
     // 背景容器
-    cv.drawRect(const Rect.fromLTWH(0, 0, W, H), pFill(const Color(0xFF141A26)));
-    final wall = pStroke(const Color(0x335B8DEF), 3);
+    cv.drawRect(const Rect.fromLTWH(0, 0, W, H), pFill(boardBg));
+    final wall = pStroke(wallColor, 3);
     cv.drawLine(const Offset(1.5, 0), const Offset(1.5, H), wall);
     cv.drawLine(const Offset(W - 1.5, 0), const Offset(W - 1.5, H), wall);
     cv.drawLine(const Offset(0, H - 1.5), const Offset(W, H - 1.5), wall);
     // 警戒线
-    final dash = pStroke(dangerTime > 0.6 ? const Color(0xFFFF5252) : const Color(0x33FFFFFF), 1.5);
+    final dash = pStroke(dangerTime > 0.6 ? const Color(0xFFFF5252) : dashBase, 1.5);
     for (double x = 0; x < W; x += 12) {
       cv.drawLine(Offset(x, cfg.dropTop), Offset(x + 6, cfg.dropTop), dash);
     }
     // 待投放
     if (holding && !over) {
       dEmoji(cv, cfg.chain[holdTier], Offset(holdX, 46), radius(holdTier) * 2.1);
-      cv.drawLine(Offset(holdX, 46 + radius(holdTier)), Offset(holdX, H), pStroke(const Color(0x22FFFFFF), 1));
+      cv.drawLine(Offset(holdX, 46 + radius(holdTier)), Offset(holdX, H), pStroke(guide, 1));
     }
     // 下一颗预览
-    dText(cv, '下一个', const Offset(12, 14), 11, Colors.white38);
+    dText(cv, '下一个', const Offset(12, 14), 11, capColor);
     dEmoji(cv, cfg.chain[nextTier], const Offset(26, 44), radius(nextTier) * 1.5 + 6);
 
     // 水果
@@ -314,7 +323,7 @@ class _SuikaState extends ArcadeState<SuikaGame> {
     for (final f in floats) {
       final p = Curves.easeOutCubic.transform(f.t.clamp(0.0, 1.0));
       final alpha = (1 - f.t * f.t).clamp(0.0, 1.0);
-      dText(cv, f.text, Offset(f.x, f.y - 46 * p), 20, const Color(0xFFFFF59D).withValues(alpha: alpha), align: 1, w: FontWeight.bold);
+      dText(cv, f.text, Offset(f.x, f.y - 46 * p), 20, floatColor.withValues(alpha: alpha), align: 1, w: FontWeight.bold);
     }
   }
 }

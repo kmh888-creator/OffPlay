@@ -106,7 +106,7 @@ test/thirdparty_ui_test.dart       ScriptGame 与三个页面的组件测试
 | `lib/engine/skin_view.dart` | `SkinBackdrop` 渐变 + 14 种 `CustomPainter` 底纹；`SkinTopBar` 返回（系统 `BackButton`）/ 暂停 / 重开 + 标题；`SkinHud` 13 种得分栏（数值变化弹跳） |
 | 分配规则 | `GameSkin.of(id)`：56 款重点游戏查 `kCuratedSkins` 手工调校，其余按皮肤族（syn/pk/cube/pz/xx/jj/xc/qp/vs）自动生成，140 款 `signature` 互不重复；未知 / 第三方 id 走 `GameSkin.fallback` 紫色星空 |
 | 接入 | `ArcadeState.build` 改为 `SkinBackdrop → SkinTopBar → SkinHud → 提示 → 游戏画布`，暂停 / 结算浮层使用皮肤配色、圆角、按钮色；得分变化弹跳、浮层入场动画全部保留 |
-| 兼容 | 保留 `ArcadeState.skin` getter；第三方 `ScriptGame` 页面同样套用兜底皮肤并通过页面返回按钮（系统 BackButton）返回 |
+| 兼容 | 保留 `ArcadeState.skin` getter；第三方 `ScriptGame` 页面同样套用兜底皮肤并通过页面返回按钮（系统 BackButton）返回；合成大西瓜三款的容器底色 / 边线 / 警戒线 / 飘字跟随皮肤（奶油底 + 橙色描边，参考原版） |
 
 ### 3. 源码位置（v2.2.0 新增/修改）
 ```
