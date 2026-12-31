@@ -1,4 +1,4 @@
-name: Build OffPlay v1.7.0 (r1)
+name: Build OffPlay v1.7.0 (r2)
 
 on:
   workflow_dispatch:
