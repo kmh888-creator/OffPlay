@@ -297,17 +297,17 @@ class _TrexState extends ArcadeState<TrexGame> {
     // 地面
     dLine(cv, Offset(0, GROUND), Offset(W, GROUND), fg, 2);
     for (double x = -groundOff; x < W; x += 24) {
-      dLine(cv, Offset(x, GROUND + 8), Offset(x + 10, GROUND + 8), fg.withOpacity(0.5), 2);
+      dLine(cv, Offset(x, GROUND + 8), Offset(x + 10, GROUND + 8), fg.withValues(alpha: 0.5), 2);
     }
     for (double x = -groundOff * 0.6; x < W; x += 60) {
-      cv.drawCircle(Offset(x + 20, GROUND + 18), 1.5, pFill(fg.withOpacity(0.4)));
+      cv.drawCircle(Offset(x + 20, GROUND + 18), 1.5, pFill(fg.withValues(alpha: 0.4)));
     }
 
     // 云
     final cx = (W - (dist * 0.12) % (W + 160)) + 80;
-    dRect(cv, Rect.fromLTWH(cx, 40, 46, 12), fg.withOpacity(0.25), 6);
-    dRect(cv, Rect.fromLTWH(cx + 14, 32, 24, 12), fg.withOpacity(0.25), 6);
-    dRect(cv, Rect.fromLTWH(cx + 26, 26, 14, 12), fg.withOpacity(0.25), 6);
+    dRect(cv, Rect.fromLTWH(cx, 40, 46, 12), fg.withValues(alpha: 0.25), 6);
+    dRect(cv, Rect.fromLTWH(cx + 14, 32, 24, 12), fg.withValues(alpha: 0.25), 6);
+    dRect(cv, Rect.fromLTWH(cx + 26, 26, 14, 12), fg.withValues(alpha: 0.25), 6);
 
     // 障碍
     for (final o in obs) {
@@ -362,7 +362,7 @@ class _TrexState extends ArcadeState<TrexGame> {
       drawBitmap(cv, sprite, Offset(62, GROUND - jumpH - spH), px, fg);
     }
     // 分数
-    dText(cv, 'HI ${best.toString().padLeft(5, '0')}  ${score.toString().padLeft(5, '0')}', const Offset(W - 16, 22), 16, fg.withOpacity(0.8), align: 2, w: FontWeight.bold);
+    dText(cv, 'HI ${best.toString().padLeft(5, '0')}  ${score.toString().padLeft(5, '0')}', const Offset(W - 16, 22), 16, fg.withValues(alpha: 0.8), align: 2, w: FontWeight.bold);
   }
 }
 

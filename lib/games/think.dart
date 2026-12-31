@@ -658,11 +658,6 @@ class _Make24State extends ArcadeState<Make24Game> {
     return false;
   }
 
-  String _fmt(double v) {
-    if ((v - v.roundToDouble()).abs() < 1e-6) return '${v.round()}';
-    return v.toStringAsFixed(2);
-  }
-
   void _apply(int op) {
     if (a == null || b == null) return;
     setState(() {

@@ -702,7 +702,8 @@ class _BasketState extends ArcadeState<BasketballGame> {
   @override
   void step() {
     t += 0.016;
-    hoopX += hoopDir * (1.2 + score * 0.1);
+    // 得分越高篮筐移动越快，但封顶避免后期快到看不清
+    hoopX += hoopDir * math.min(6.0, 1.2 + score * 0.1);
     if (hoopX > 300) {
       hoopX = 300;
       hoopDir = -1;

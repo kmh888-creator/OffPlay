@@ -74,12 +74,6 @@ class _KlondikeState extends ArcadeState<KlondikeGame> {
   Rect get wasteRect => const Rect.fromLTWH(16 + cardW + 10, 62, cardW, cardH);
   Rect foundRect(int i) => Rect.fromLTWH(W - 16 - (4 - i) * (cardW + 6) + 6, 62, cardW, cardH);
 
-  int _topFace(int col) {
-    final p = tab[col];
-    if (p.isEmpty) return -1;
-    return p.last;
-  }
-
   void _flipTop(int col) {
     final p = tab[col];
     if (p.isNotEmpty && p.last >= 100) p[p.length - 1] = p.last - 100;
@@ -132,7 +126,7 @@ class _KlondikeState extends ArcadeState<KlondikeGame> {
       if (moving != null && moving.isNotEmpty && moving.first >= 100) return;
       final top = p.isEmpty ? null : p.last;
       final ok = (p.isEmpty && cardRank(moving!.first) == 13) ||
-          (top != null && top < 100 && cardRank(top) == cardRank(moving!.first) + 1 && isRed(top) != isRed(moving.first));
+          (top != null && top < 100 && cardRank(top) == cardRank(moving!.first) + 1 && isRed(top) != isRed(moving!.first));
       if (ok) {
         tab[col].addAll(moving!);
         tab[selCol!].removeRange(selIdx!, tab[selCol!].length);

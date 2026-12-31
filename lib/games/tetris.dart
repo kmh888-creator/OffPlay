@@ -278,7 +278,6 @@ class _TetrisState extends ArcadeState<TetrisGame> {
               },
               onVerticalDragUpdate: (d) {
                 if (d.delta.dy > cell * 0.9) {
-                  _vAcc = 0;
                   softDrop();
                 }
               },
@@ -356,23 +355,27 @@ class _TetrisState extends ArcadeState<TetrisGame> {
           }),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _btn(Icons.chevron_left_rounded, '左移', () => move(-1)),
-              _btn(Icons.rotate_right_rounded, '旋转', rotate),
-              _btn(Icons.chevron_right_rounded, '右移', () => move(1)),
-              _btn(Icons.arrow_downward_rounded, '速降', softDrop),
-              _btn(Icons.vertical_align_bottom_rounded, '直落', hardDrop),
-            ],
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+          // 窄屏（320dp）上 5 个按钮会横向溢出，用 FittedBox 等比缩小兜底
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _btn(Icons.chevron_left_rounded, '左移', () => move(-1)),
+                _btn(Icons.rotate_right_rounded, '旋转', rotate),
+                _btn(Icons.chevron_right_rounded, '右移', () => move(1)),
+                _btn(Icons.arrow_downward_rounded, '速降', softDrop),
+                _btn(Icons.vertical_align_bottom_rounded, '直落', hardDrop),
+              ],
+            ),
           ),
         ),
       ],
     );
   }
 
-  double _hAcc = 0, _vAcc = 0;
+  double _hAcc = 0;
 
   Widget _btn(IconData icon, String tip, VoidCallback onTap) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6),

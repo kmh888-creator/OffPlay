@@ -97,7 +97,10 @@ class _HomePageState extends State<HomePage> {
         title: Row(children: [
           const Text('🎮 OffPlay', style: TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(width: 10),
-          Text(dual ? '双人模式 · ${all.length} 款' : '离线小游戏合集', style: const TextStyle(fontSize: 13, color: Colors.white54)),
+          // 窄屏（320dp）下副标题需要可收缩，否则会横向溢出
+          Flexible(
+            child: Text(dual ? '双人模式 · ${all.length} 款' : '离线小游戏合集', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: Colors.white54)),
+          ),
         ]),
         actions: [
           IconButton(tooltip: '设置', icon: const Icon(Icons.settings_outlined), onPressed: _openSettings),
@@ -127,7 +130,7 @@ class _HomePageState extends State<HomePage> {
           Expanded(
             child: GridView.builder(
               padding: const EdgeInsets.fromLTRB(14, 6, 14, 24),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 0.86),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 12, crossAxisSpacing: 12, mainAxisExtent: 124),
               itemCount: list.length,
               itemBuilder: (ctx, i) {
                 final g = list[i];
@@ -204,7 +207,7 @@ class _HomePageState extends State<HomePage> {
           Expanded(
             child: GridView.builder(
               padding: const EdgeInsets.fromLTRB(14, 8, 14, 24),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 0.84),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 12, crossAxisSpacing: 12, mainAxisExtent: 132),
               itemCount: list.length,
               itemBuilder: (ctx, i) {
                 final g = list[i];
@@ -300,7 +303,7 @@ class _HomePageState extends State<HomePage> {
             Expanded(
               child: GridView.builder(
                 padding: const EdgeInsets.fromLTRB(14, 8, 14, 24),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 0.84),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 10, crossAxisSpacing: 10, mainAxisExtent: 122),
                 itemCount: list.length,
                 itemBuilder: (ctx, i) {
                   final g = list[i];

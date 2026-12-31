@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -147,7 +146,7 @@ abstract class ArcadeState<T extends ArcadeGame> extends State<T> {
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
                   child: SizedBox(
                     width: double.infinity,
-                    child: Text(hint, style: TextStyle(fontSize: 12, color: sub), maxLines: 2, overflow: TextOverflow.ellipsis),
+                    child: Text(hint, style: TextStyle(fontSize: 12, height: 1.25, color: sub), maxLines: 3, overflow: TextOverflow.ellipsis),
                   ),
                 ),
               Expanded(child: Center(child: play(context))),

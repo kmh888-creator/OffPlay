@@ -342,6 +342,12 @@ class _LLKState extends ArcadeState<LianLianKanGame> {
     }
     list.shuffle(rnd);
     g = List.generate(rows, (r) => List.generate(cols, (c) => list[r * cols + c]));
+    // 随机发牌可能一开始就没有可消的一对，这里重排到有解为止，避免开局即死局
+    int guard = 0;
+    while (!_anyMove() && guard++ < 60) {
+      list.shuffle(rnd);
+      g = List.generate(rows, (r) => List.generate(cols, (c) => list[r * cols + c]));
+    }
     sr = null;
     sc = null;
     remain = total;
@@ -407,13 +413,17 @@ class _LLKState extends ArcadeState<LianLianKanGame> {
         if (v >= 0) vals.add(v);
       }
     }
-    vals.shuffle(rnd);
-    int i = 0;
-    for (int r = 0; r < rows; r++) {
-      for (int c = 0; c < cols; c++) {
-        if (g[r][c] >= 0) g[r][c] = vals[i++];
+    // 洗牌后仍可能无解：最多重洗 60 次，确保洗完一定有可消的一对
+    int guard = 0;
+    do {
+      vals.shuffle(rnd);
+      int i = 0;
+      for (int r = 0; r < rows; r++) {
+        for (int c = 0; c < cols; c++) {
+          if (g[r][c] >= 0) g[r][c] = vals[i++];
+        }
       }
-    }
+    } while (vals.length >= 2 && !_anyMove() && guard++ < 60);
   }
 
   void _tap(int r, int c) {
@@ -520,11 +530,71 @@ class _WaterState extends ArcadeState<WaterSortGame> {
         list.add(i);
       }
     }
+    // 随机发牌不一定有解：用带剪枝的 DFS 验证可解性，无解就重新发牌
+    int guard = 0;
     do {
       list.shuffle(rnd);
       tubes = List.generate(nColors + 2, (i) => i < nColors ? List<int>.from(list.sublist(i * cap, (i + 1) * cap)) : <int>[]);
-    } while (_solved());
+    } while ((_solved() || !_solvable(tubes)) && guard++ < 200);
     score = 0;
+  }
+
+  /// 判断当前牌面是否可解（DFS + 状态记忆 + 步数预算，避免不可解牌面卡死玩家）。
+  static bool _solvable(List<List<int>> start) {
+    final seen = <String>{};
+    int budget = 40000;
+    String key(List<List<int>> t) {
+      final parts = [for (final x in t) x.join(',')]..sort();
+      return parts.join('|');
+    }
+
+    bool dfs(List<List<int>> t) {
+      if (--budget < 0) return false;
+      bool done = true;
+      for (final x in t) {
+        if (x.isEmpty) continue;
+        if (x.length != cap) {
+          done = false;
+          break;
+        }
+        for (final v in x) {
+          if (v != x.first) {
+            done = false;
+            break;
+          }
+        }
+        if (!done) break;
+      }
+      if (done) return true;
+      final k = key(t);
+      if (!seen.add(k)) return false;
+      for (int i = 0; i < t.length; i++) {
+        final from = t[i];
+        if (from.isEmpty) continue;
+        final color = from.last;
+        var run = 0;
+        for (int q = from.length - 1; q >= 0 && from[q] == color; q--) {
+          run++;
+        }
+        for (int j = 0; j < t.length; j++) {
+          if (i == j) continue;
+          final to = t[j];
+          if (to.length + run > cap) continue;
+          if (to.isNotEmpty && to.last != color) continue;
+          // 整管只有一种颜色且目标为空管时，搬过去没有意义
+          if (to.isEmpty && run == from.length) continue;
+          final nt = [for (final x in t) List<int>.from(x)];
+          for (int q = 0; q < run; q++) {
+            nt[i].removeLast();
+            nt[j].add(color);
+          }
+          if (dfs(nt)) return true;
+        }
+      }
+      return false;
+    }
+
+    return dfs(start);
   }
 
   bool _solved() {

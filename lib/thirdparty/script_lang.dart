@@ -1053,10 +1053,11 @@ class ScriptVm {
   }
 
   Object? _callUser(_UserFunc f, List<Object?> args) {
-    if (++_depth > 160) {
-      _depth = 0;
+    if (_depth >= 160) {
+      // 注意：这里不能重置 _depth，否则 finally 里的 _depth-- 会把它减成负数，递归上限形同虚设
       throw ScriptError('函数递归层数过深（>160）');
     }
+    _depth++;
     try {
       final env = _Env(_globals);
       for (var i = 0; i < f.params.length; i++) {

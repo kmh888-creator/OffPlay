@@ -122,7 +122,12 @@ String sanitizeGameId(String raw) {
 String _cleanText(String s, int max, [String fallback = '']) {
   final t = s.trim();
   if (t.isEmpty) return fallback;
-  return t.length > max ? t.substring(0, max) : t;
+  if (t.length <= max) return t;
+  // 截断时避免把 emoji / 生僻字的代理对从中间劈开（会产生乱码方块）
+  var cut = max;
+  final unit = t.codeUnitAt(cut - 1);
+  if (unit >= 0xD800 && unit <= 0xDBFF && cut > 1) cut--;
+  return t.substring(0, cut);
 }
 
 /// 校验并规范化一个游戏；不合法则抛出 [PackError]。

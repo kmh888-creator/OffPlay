@@ -2,13 +2,14 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'catalog.dart';
 import 'devtools.dart';
 import 'packager_page.dart';
 import 'thirdparty/tp_store.dart';
 import 'thirdparty_pages.dart';
 import 'theme.dart';
 
-const String kAppVersion = '1.6.0';
+const String kAppVersion = '1.7.0';
 const String kGithubRepo = 'https://github.com/kmh888-creator/OffPlay';
 const String kGithubReleases = 'https://github.com/kmh888-creator/OffPlay/releases';
 const String kFeedbackMail = 'kinglll1311@gmail.com';
@@ -162,8 +163,9 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
-const int kSingleCount = 102;
-const int kTwoPlayerCount = 14;
+/// 目录计数直接取自 catalog，避免新增游戏后常量忘了同步。
+final int kSingleCount = kGames.length;
+final int kTwoPlayerCount = kTwoPlayerGames.length;
 
 Widget _sectionTitle(String s, _Look look) => Padding(
       padding: EdgeInsets.fromLTRB(look.grouped ? 16 : 6, 18, 6, 8),
@@ -556,7 +558,7 @@ class AboutPage extends StatelessWidget {
             const SizedBox(height: 4),
             Center(child: Text('版本 $kAppVersion · $plat', style: TextStyle(fontSize: 13, color: look.sub))),
             const SizedBox(height: 4),
-            Center(child: Text('纯离线小游戏合集 · 102 款单人 + 14 款双人', style: TextStyle(fontSize: 12, color: look.sub))),
+            Center(child: Text('纯离线小游戏合集 · $kSingleCount 款单人 + $kTwoPlayerCount 款双人', style: TextStyle(fontSize: 12, color: look.sub))),
             const SizedBox(height: 20),
             _card(context, look, [
               _row(

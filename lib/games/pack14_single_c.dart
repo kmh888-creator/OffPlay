@@ -877,15 +877,48 @@ class _MahjongState extends ArcadeState<MahjongGame> {
     addLayer(0, 7, 0, 3, 0);
     addLayer(1, 6, 1, 2, 1);
     addLayer(2, 5, 1, 1, 2);
-    final pairs = tiles.length ~/ 2;
-    final types = <String>[];
-    for (int i = 0; i < pairs; i++) {
-      final t = _MJackTypes[rnd.nextInt(_MJackTypes.length)];
-      types.addAll([t, t]);
+    // 生成“必定可解”的牌面：在完整牌堆里反复挑两张当前可拿的牌配成一对并移出待分配池，
+    // 这样按配对的先后顺序就能把所有牌消完，不会出现随机发牌导致的死局。
+    bool ok = false;
+    for (int attempt = 0; attempt < 30 && !ok; attempt++) {
+      final pool = List<_MTile>.of(tiles);
+      bool fail = false;
+      while (pool.isNotEmpty) {
+        bool freeIn(_MTile t) {
+          final r = t.rect;
+          for (final o in pool) {
+            if (identical(o, t) || o.layer <= t.layer) continue;
+            final ov = r.intersect(o.rect);
+            if (ov.width > 4 && ov.height > 4) return false;
+          }
+          return true;
+        }
+
+        final freeOnes = pool.where(freeIn).toList();
+        if (freeOnes.length < 2) {
+          fail = true;
+          break;
+        }
+        freeOnes.shuffle(rnd);
+        final a = freeOnes[0], b = freeOnes[1];
+        final t = _MJackTypes[rnd.nextInt(_MJackTypes.length)];
+        a.type = t;
+        b.type = t;
+        pool.remove(a);
+        pool.remove(b);
+      }
+      ok = !fail;
     }
-    types.shuffle(rnd);
-    for (int i = 0; i < tiles.length; i++) {
-      tiles[i].type = types[i % types.length];
+    if (!ok) {
+      final types = <String>[];
+      for (int i = 0; i < tiles.length ~/ 2; i++) {
+        final t = _MJackTypes[rnd.nextInt(_MJackTypes.length)];
+        types.addAll([t, t]);
+      }
+      types.shuffle(rnd);
+      for (int i = 0; i < tiles.length; i++) {
+        tiles[i].type = types[i % types.length];
+      }
     }
   }
 
@@ -917,7 +950,8 @@ class _MahjongState extends ArcadeState<MahjongGame> {
     for (final t in tiles) {
       if (t.removed) continue;
       if (!t.rect.contains(p)) continue;
-      if (_free(t) && (hit == null || t.layer > hit.layer)) hit = t;
+      // 同层相邻牌有重叠时，后画的牌盖在上面，应优先选中它
+      if (_free(t) && (hit == null || t.layer >= hit.layer)) hit = t;
     }
     if (hit == null) return;
     final s = sel;
@@ -1415,12 +1449,13 @@ class _IceState extends ArcadeState<IceSlideGame> {
       mask = 0;
       if (_solvable()) return;
     }
-    // 兜底：空地图（必定可解）
+    // 兜底：空地图（必定可解）。空地图只能停在边界上，宝石必须放在边界格子上，
+    // 之前放在内部格子的宝石永远吃不到。
     walls.clear();
     gems.clear();
     pos = 0;
     goal = n * n - 1;
-    gems.addAll([8, n * n - 1 - n - 1, 2 * n + 3]);
+    gems.addAll([3, (n ~/ 2) * n, (n - 1) * n + (n - 3)]);
     mask = 0;
   }
 

@@ -105,7 +105,7 @@
         <ul>
           <li><b>Android：</b>OffPlay → 设置 → 开发者 → 打包器。第一次会提示「安装打包器」，装完后<b>桌面上找不到它的图标</b>（完全隐藏），以后只能从 OffPlay 里打开；</li>
           <li><b>iOS：</b>OffPlay → 设置 → 开发者 → 打包器，已经内置在 App 里，直接就是现在这个页面；</li>
-          <li><b>电脑：</b>也可以直接用浏览器打开仓库里的 <code>tools/maker.html</code>（或 Release 里的 <code>OffPlay-1.6.0-maker.html</code>），功能和这里完全一样。</li>
+          <li><b>电脑：</b>也可以直接用浏览器打开仓库里的 <code>tools/maker.html</code>（或 Release 里的 <code>OffPlay-1.7.0-maker.html</code>），功能和这里完全一样。</li>
         </ul>
       </div>
     </div>
@@ -388,7 +388,7 @@ function buildOffpack(games, packName) {
     format: 'offplay-offpack',
     version: 1,
     packName: String(packName || 'offplay-pack').trim().slice(0, 60) || 'offplay-pack',
-    exportedBy: 'OffPlay 打包器 (web) v1.6.0',
+    exportedBy: 'OffPlay 打包器 (web) v1.7.0',
     createdAt: Date.now(),
     games: cleaned.map(g => ({ id: g.id, name: g.name, icon: g.icon, desc: g.desc, author: g.author, entry: g.entry })),
   };

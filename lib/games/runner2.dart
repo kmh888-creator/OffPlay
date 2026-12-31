@@ -243,8 +243,9 @@ class _DoodleState extends ArcadeState<DoodleGame> {
         p.x += p.dir * 1.4;
         if (p.x < 0 || p.x + p.w > W) p.dir *= -1;
       }
-      final sy = p.y - camY;
-      if (vy > 0 && !p.broken && px > p.x - 12 && px < p.x + p.w + 12 && py + 12 <= sy + 6 && py + 12 + vy >= sy) {
+      // 注意：py 与 p.y 都是世界坐标，不能拿 p.y - camY（屏幕坐标）来判定，
+      // 否则镜头一旦上移，落点就会整体偏下，出现“在平台下方凭空弹起”的 bug。
+      if (vy > 0 && !p.broken && px > p.x - 12 && px < p.x + p.w + 12 && py + 12 <= p.y + 6 && py + 12 + vy >= p.y) {
         vy = -10.2;
         if (p.type == 2) p.broken = true;
       }

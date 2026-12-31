@@ -1013,9 +1013,10 @@ class _ColorSwitchState extends ArcadeState<ColorSwitchGame> {
 // ============================================================
 class _HLayer {
   final double y;
+  final int seq; // 稳定编号：层被移除后缺口相位不会跟着下标一起跳变
   int cracks;
   bool passed;
-  _HLayer(this.y) : cracks = 0, passed = false;
+  _HLayer(this.y, this.seq) : cracks = 0, passed = false;
 }
 
 class HelixJumpGame extends ArcadeGame {
@@ -1030,6 +1031,7 @@ class _HelixState extends ArcadeState<HelixJumpGame> {
   final List<_HLayer> layers = [];
   double ballY = 70, vy = 0, camY = 0, lastY = 0, t = 0;
   bool started = false;
+  int _seq = 0;
 
   @override
   String get id => 'helix_jump';
@@ -1040,10 +1042,7 @@ class _HelixState extends ArcadeState<HelixJumpGame> {
   @override
   Duration get tick => const Duration(milliseconds: 16);
 
-  double _gapC(_HLayer l) {
-    final i = layers.indexOf(l);
-    return 180 + math.sin(t * 0.021 + i * 0.75) * 92;
-  }
+  double _gapC(_HLayer l) => 180 + math.sin(t * 0.021 + l.seq * 0.75) * 92;
 
   @override
   void reset() {
@@ -1054,12 +1053,13 @@ class _HelixState extends ArcadeState<HelixJumpGame> {
     t = 0;
     started = false;
     lastY = 250;
+    _seq = 0;
     _genUpTo(900);
   }
 
   void _genUpTo(double y) {
     while (lastY < y) {
-      layers.add(_HLayer(lastY));
+      layers.add(_HLayer(lastY, _seq++));
       lastY += 116;
     }
   }
