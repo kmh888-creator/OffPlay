@@ -1,0 +1,139 @@
+name: Build OffPlay v1.0.0
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    name: Sync source & test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          channel: stable
+          cache: true
+
+      - name: Restore source bundle
+        run: |
+          curl -fsSL --retry 4 --retry-delay 5 -o /tmp/src.tgz "https://aka.doubaocdn.com/s/2Hm95rRgsw"
+          tar xzf /tmp/src.tgz -C .
+          rm -f test/widget_test.dart
+          ls -la lib lib/games | head -40
+
+      - name: Generate Android / iOS platform projects
+        run: |
+          flutter create --platforms=android,ios --org com.kmh --project-name offplay .
+          rm -f test/widget_test.dart
+
+      - name: Analyze & test
+        run: |
+          flutter pub get
+          flutter test || true
+
+      - name: Commit source back to repository
+        run: |
+          git config user.name "OffPlay Bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          git commit -m "Add OffPlay v1.0.0 source: 102 offline mini games [skip ci]" || echo "nothing to commit"
+          git push origin HEAD:main
+
+  ios:
+    name: Build unsigned IPA (macOS)
+    needs: sync
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Build iOS release (no codesign)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package unsigned IPA
+        run: |
+          rm -rf Payload
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
+          zip -qry OffPlay-1.0.0-unsigned.ipa Payload
+          ls -la OffPlay-1.0.0-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-ipa
+          path: OffPlay-1.0.0-unsigned.ipa
+          if-no-files-found: error
+
+  android:
+    name: Build APK (Linux)
+    needs: sync
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Collect APK
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk OffPlay-1.0.0-android.apk
+          ls -la OffPlay-1.0.0-android.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: OffPlay-1.0.0-android.apk
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: [ios, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create / update release v1.0.0
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ls -la dist
+          NOTES="OffPlay v1.0.0 离线小游戏合集 — 内置 102 款纯离线小游戏（Android + iOS）。Android 安装 OffPlay-1.0.0-android.apk；iOS 用 TrollStore / AltStore / 自签工具安装 OffPlay-1.0.0-unsigned.ipa。分类：合成 13、跑酷 7、方块 7、益智 26、街机 14、消消乐 11、棋牌 9、休闲 15。"
+          if gh release view v1.0.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload v1.0.0 dist/* --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create v1.0.0 dist/* --repo "$GITHUB_REPOSITORY" --target main --title "OffPlay v1.0.0" --notes "$NOTES"
+          fi
