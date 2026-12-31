@@ -8,9 +8,11 @@ import 'devtools.dart';
 import 'packager_page.dart';
 import 'thirdparty/tp_store.dart';
 import 'thirdparty_pages.dart';
+import 'music.dart';
+import 'engine/base.dart';
 import 'theme.dart';
 
-const String kAppVersion = '1.8.0';
+const String kAppVersion = '1.9.0';
 const String kGithubRepo = 'https://github.com/kmh888-creator/OffPlay';
 const String kGithubReleases = 'https://github.com/kmh888-creator/OffPlay/releases';
 const String kFeedbackMail = 'kinglll1311@gmail.com';
@@ -34,7 +36,7 @@ Future<void> openExternal(BuildContext context, Uri uri) async {
 Color _iosSecondary(BuildContext c) => cui.CupertinoColors.secondaryLabel.resolveFrom(c);
 
 Widget _iosPage(BuildContext context, String title, List<Widget> children, {Widget? trailing}) {
-  return cui.CupertinoTheme(
+  return ResumeAware(child: cui.CupertinoTheme(
     data: buildCupertinoTheme(),
     child: cui.CupertinoPageScaffold(
       backgroundColor: cui.CupertinoColors.systemGroupedBackground,
@@ -55,7 +57,7 @@ Widget _iosPage(BuildContext context, String title, List<Widget> children, {Widg
         ],
       ),
     ),
-  );
+  ));
 }
 
 Widget _iosSection(BuildContext context, {String? header, String? footer, required List<Widget> children}) {
@@ -198,8 +200,9 @@ class SettingsPage extends StatelessWidget {
       builder: (context, dual, _) {
         if (AppTheme.isIOSStyle) return _ios(context, dual);
         final look = _lookOf(context);
-        return Scaffold(
-          appBar: AppBar(title: const Text('设置')),
+        return ResumeAware(
+          child: Scaffold(
+            appBar: AppBar(title: const Text('设置')),
           body: SafeArea(
             child: ListView(
               padding: EdgeInsets.fromLTRB(look.pagePadding, 12, look.pagePadding, 32),
@@ -217,6 +220,21 @@ class SettingsPage extends StatelessWidget {
                 ]),
                 _sectionTitle('游戏', look),
                 _card(context, look, [
+                  ValueListenableBuilder<bool>(
+                    valueListenable: MusicState.instance.enabled,
+                    builder: (context, musicOn, _) => ValueListenableBuilder<List<MusicTrack>>(
+                      valueListenable: MusicState.instance.tracks,
+                      builder: (context, tr, _) => _row(
+                        context,
+                        look,
+                        leading: const Text('🎵', style: TextStyle(fontSize: 22)),
+                        title: '音乐',
+                        subtitle: '背景音乐：${musicOn ? '已开启' : '已关闭'} · 列表 ${tr.length} 首',
+                        onTap: () => Navigator.of(context).push(appRoute((_) => const MusicPage())),
+                      ),
+                    ),
+                  ),
+                  _divider(look),
                   _row(
                     context,
                     look,
@@ -285,6 +303,7 @@ class SettingsPage extends StatelessWidget {
               ],
             ),
           ),
+          ),
         );
       },
     );
@@ -302,6 +321,19 @@ class SettingsPage extends StatelessWidget {
         ),
       ]),
       _iosSection(context, header: '游戏', children: [
+        ValueListenableBuilder<bool>(
+          valueListenable: MusicState.instance.enabled,
+          builder: (context, musicOn, _) => ValueListenableBuilder<List<MusicTrack>>(
+            valueListenable: MusicState.instance.tracks,
+            builder: (context, tr, _) => _iosTile(
+              context,
+              leading: const Text('🎵', style: TextStyle(fontSize: 22)),
+              title: '音乐',
+              subtitle: '背景音乐：${musicOn ? '已开启' : '已关闭'} · 列表 ${tr.length} 首',
+              onTap: () => Navigator.of(context).push(appRoute((_) => const MusicPage())),
+            ),
+          ),
+        ),
         _iosTile(
           context,
           leading: Text(dual ? '👥' : '👤', style: const TextStyle(fontSize: 22)),
@@ -377,8 +409,9 @@ class PersonalizePage extends StatelessWidget {
       builder: (context, style, _) {
         if (AppTheme.isIOSStyle) return _ios(context, style);
         final look = _lookOf(context);
-        return Scaffold(
-          appBar: AppBar(title: const Text('个性化')),
+        return ResumeAware(
+          child: Scaffold(
+            appBar: AppBar(title: const Text('个性化')),
           body: SafeArea(
             child: ListView(
               padding: EdgeInsets.fromLTRB(look.pagePadding, 12, look.pagePadding, 32),
@@ -403,6 +436,7 @@ class PersonalizePage extends StatelessWidget {
                 ],
               ],
             ),
+          ),
           ),
         );
       },
@@ -611,8 +645,9 @@ class ModePage extends StatelessWidget {
       builder: (context, dual, _) {
         if (AppTheme.isIOSStyle) return _ios(context, dual);
         final look = _lookOf(context);
-        return Scaffold(
-          appBar: AppBar(title: const Text('模式切换')),
+        return ResumeAware(
+          child: Scaffold(
+            appBar: AppBar(title: const Text('模式切换')),
           body: SafeArea(
             child: ListView(
               padding: EdgeInsets.fromLTRB(look.pagePadding, 12, look.pagePadding, 32),
@@ -652,6 +687,7 @@ class ModePage extends StatelessWidget {
                 ),
               ],
             ),
+          ),
           ),
         );
       },
@@ -745,8 +781,9 @@ class AboutPage extends StatelessWidget {
     if (AppTheme.isIOSStyle) return _ios(context);
     final look = _lookOf(context);
     final plat = AppTheme.isIOS ? 'iOS' : 'Android';
-    return Scaffold(
-      appBar: AppBar(title: const Text('关于')),
+    return ResumeAware(
+      child: Scaffold(
+        appBar: AppBar(title: const Text('关于')),
       body: SafeArea(
         child: ListView(
           padding: EdgeInsets.fromLTRB(look.pagePadding, 12, look.pagePadding, 32),
@@ -791,6 +828,7 @@ class AboutPage extends StatelessWidget {
             Center(child: Text(_foot, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, height: 1.5, color: look.sub))),
           ],
         ),
+      ),
       ),
     );
   }
@@ -975,8 +1013,9 @@ class _DeveloperPageState extends State<DeveloperPage> with WidgetsBindingObserv
     if (AppTheme.isIOSStyle) return _buildIos(context);
     final look = _lookOf(context);
     final android = DevTools.isAndroidNative;
-    return Scaffold(
-      appBar: AppBar(title: const Text('开发者')),
+    return ResumeAware(
+      child: Scaffold(
+        appBar: AppBar(title: const Text('开发者')),
       body: SafeArea(
         child: ListView(
           padding: EdgeInsets.fromLTRB(look.pagePadding, 12, look.pagePadding, 32),
@@ -1025,6 +1064,7 @@ class _DeveloperPageState extends State<DeveloperPage> with WidgetsBindingObserv
             Center(child: Text('开发者工具完全离线运行', style: TextStyle(fontSize: 12, color: look.sub))),
           ],
         ),
+      ),
       ),
     );
   }
@@ -1273,5 +1313,360 @@ class _DeveloperPageState extends State<DeveloperPage> with WidgetsBindingObserv
         onTap: _st.busy ? null : _install,
       ),
     ];
+  }
+}
+
+// ------------------------------------------------------------
+// v1.9 音乐：开关（最上）→ 导入 → 播放方式 → 音乐列表（最下）
+// ------------------------------------------------------------
+class MusicPage extends StatefulWidget {
+  const MusicPage({super.key});
+  @override
+  State<MusicPage> createState() => _MusicPageState();
+}
+
+class _MusicPageState extends State<MusicPage> {
+  bool _busy = false;
+
+  Future<void> _import() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final r = await MusicState.instance.importFiles();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    final String msg;
+    if (r.added > 0) {
+      msg = r.message == null ? '已导入 ${r.added} 首音乐' : '已导入 ${r.added} 首，${r.message}';
+    } else {
+      msg = r.message ?? '没有选择文件';
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  Future<void> _toggleTrack(MusicTrack t) async {
+    final ms = MusicState.instance;
+    if (ms.currentId.value == t.id) {
+      await ms.toggle();
+    } else {
+      final i = ms.tracks.value.indexWhere((e) => e.id == t.id);
+      if (i >= 0) await ms.playAt(i);
+    }
+  }
+
+  String _subtitle(MusicTrack t, {required bool isCur}) {
+    final parts = <String>[];
+    if (t.ext.isNotEmpty) parts.add(t.ext);
+    if (t.sizeLabel.isNotEmpty) parts.add(t.sizeLabel);
+    if (isCur) parts.add(MusicState.instance.playing.value ? '正在播放' : '已暂停');
+    return parts.join(' · ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ms = MusicState.instance;
+    return ValueListenableBuilder<bool>(
+      valueListenable: ms.enabled,
+      builder: (context, en, _) => ValueListenableBuilder<int>(
+        valueListenable: ms.mode,
+        builder: (context, md, _) => ValueListenableBuilder<List<MusicTrack>>(
+          valueListenable: ms.tracks,
+          builder: (context, list, _) => ValueListenableBuilder<String?>(
+            valueListenable: ms.currentId,
+            builder: (context, cur, _) => ValueListenableBuilder<bool>(
+              valueListenable: ms.playing,
+              builder: (context, playing, _) {
+                if (AppTheme.isIOSStyle) return _ios(context, en, md, list, cur, playing);
+                return _material(context, en, md, list, cur, playing);
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------------- 默认 / Material 3 ----------------
+  Widget _material(BuildContext context, bool en, int md, List<MusicTrack> list, String? cur, bool playing) {
+    final look = _lookOf(context);
+    return ResumeAware(
+      child: Scaffold(
+        appBar: AppBar(title: const Text('音乐')),
+        body: SafeArea(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(look.pagePadding, 12, look.pagePadding, 32),
+            children: [
+              // 1. 最上面：开关
+              _card(context, look, [_switchRow(context, look, en)]),
+              const SizedBox(height: 12),
+              // 2. 紧接着：导入
+              _card(context, look, [_importRow(look)]),
+              // 3. 播放方式
+              _sectionTitle('播放方式', look),
+              _card(context, look, [_modeControl(look, md)]),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
+                child: Text(musicModeDesc(md), style: TextStyle(fontSize: 12, height: 1.45, color: look.sub)),
+              ),
+              // 4. 最下面：音乐列表
+              _sectionTitle('音乐列表（${list.length} 首）', look),
+              if (list.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
+                  child: Text(
+                    '还没有音乐。点上面的「导入音乐」选择手机里的 mp3 / m4a / aac / wav / ogg / flac 等音频文件，导入后就会出现在这里，点一下即可播放。',
+                    style: TextStyle(fontSize: 12.5, height: 1.5, color: look.sub),
+                  ),
+                )
+              else
+                _card(context, look, [
+                  for (int i = 0; i < list.length; i++) ...[
+                    if (i > 0) _divider(look),
+                    _trackRow(look, list[i], isCur: cur == list[i].id, playing: playing),
+                  ],
+                ]),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _switchRow(BuildContext context, _Look look, bool en) {
+    final ms = MusicState.instance;
+    final desc = en ? '已开启：进入游戏与浏览时自动播放音乐' : '已关闭：不播放任何音乐';
+    if (look.m3) {
+      return SwitchListTile(
+        secondary: const Text('🎵', style: TextStyle(fontSize: 22)),
+        title: const Text('音乐'),
+        subtitle: Text(desc),
+        value: en,
+        onChanged: (v) => ms.setEnabled(v),
+      );
+    }
+    return InkWell(
+      onTap: () => ms.setEnabled(!en),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Row(children: [
+          const SizedBox(width: 34, child: Center(child: Text('🎵', style: TextStyle(fontSize: 22)))),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('音乐', style: TextStyle(fontSize: 15.5, color: look.text, fontWeight: FontWeight.w500)),
+              Padding(padding: const EdgeInsets.only(top: 2), child: Text(desc, style: TextStyle(fontSize: 12, color: look.sub))),
+            ]),
+          ),
+          Switch(value: en, onChanged: (v) => ms.setEnabled(v)),
+        ]),
+      ),
+    );
+  }
+
+  Widget _importRow(_Look look) {
+    return _row(
+      context,
+      look,
+      leading: look.m3 ? Icon(Icons.library_music_outlined, size: 22, color: look.accent) : const Text('📥', style: TextStyle(fontSize: 22)),
+      title: '导入音乐',
+      subtitle: '支持 mp3 / m4a / aac / wav / ogg / flac 等主流音频格式，可多选',
+      trailing: _busy ? '导入中…' : '选择文件',
+      onTap: _busy ? null : _import,
+    );
+  }
+
+  Widget _modeControl(_Look look, int md) {
+    final ms = MusicState.instance;
+    if (look.m3) {
+      return Padding(
+        padding: const EdgeInsets.all(12),
+        child: SegmentedButton<int>(
+          segments: const [
+            ButtonSegment<int>(value: kMusicModeShuffle, label: Text('随机'), icon: Icon(Icons.shuffle_rounded)),
+            ButtonSegment<int>(value: kMusicModeSequential, label: Text('列表顺序'), icon: Icon(Icons.format_list_numbered_rounded)),
+          ],
+          selected: {md},
+          showSelectedIcon: false,
+          onSelectionChanged: (s) => ms.setMode(s.first),
+        ),
+      );
+    }
+    return Column(children: [
+      _modeOption(look, md, kMusicModeShuffle, '随机播放', '每首播完后从列表里随机抽一首'),
+      _divider(look),
+      _modeOption(look, md, kMusicModeSequential, '列表从上往下', '按列表顺序从上往下依次播放，播完回到第一首'),
+    ]);
+  }
+
+  Widget _modeOption(_Look look, int md, int value, String title, String desc) {
+    final sel = md == value;
+    return InkWell(
+      onTap: () => MusicState.instance.setMode(value),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        child: Row(children: [
+          SizedBox(
+            width: 34,
+            child: Center(
+              child: Icon(value == kMusicModeShuffle ? Icons.shuffle_rounded : Icons.format_list_numbered_rounded, size: 22, color: sel ? look.accent : look.sub),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: TextStyle(fontSize: 15.5, color: look.text, fontWeight: FontWeight.w500)),
+              Padding(padding: const EdgeInsets.only(top: 2), child: Text(desc, style: TextStyle(fontSize: 12, color: look.sub))),
+            ]),
+          ),
+          Icon(sel ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, color: sel ? look.accent : look.sub, size: 22),
+        ]),
+      ),
+    );
+  }
+
+  Widget _trackRow(_Look look, MusicTrack t, {required bool isCur, required bool playing}) {
+    final ms = MusicState.instance;
+    final color = look.accent;
+    final trailing = Row(mainAxisSize: MainAxisSize.min, children: [
+      IconButton(
+        tooltip: isCur && playing ? '暂停' : '播放',
+        icon: Icon(isCur && playing ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded, size: 30, color: color),
+        onPressed: () => _toggleTrack(t),
+      ),
+      IconButton(
+        tooltip: '删除',
+        icon: Icon(Icons.delete_outline_rounded, size: 22, color: look.sub),
+        onPressed: () => ms.removeTrack(t.id),
+      ),
+    ]);
+    final titleStyle = TextStyle(fontSize: 15, fontWeight: isCur ? FontWeight.w700 : FontWeight.w500, color: isCur ? color : look.text);
+    if (look.m3) {
+      return ListTile(
+        leading: Icon(isCur ? Icons.graphic_eq_rounded : Icons.music_note_rounded, color: isCur ? color : look.sub),
+        title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: titleStyle),
+        subtitle: Text(_subtitle(t, isCur: isCur), style: TextStyle(fontSize: 12, color: look.sub)),
+        trailing: trailing,
+        onTap: () => _toggleTrack(t),
+      );
+    }
+    return InkWell(
+      onTap: () => _toggleTrack(t),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 4, 2, 4),
+        child: Row(children: [
+          SizedBox(
+            width: 34,
+            child: Center(
+              child: Icon(isCur ? Icons.graphic_eq_rounded : Icons.music_note_rounded, size: 22, color: isCur ? color : look.sub),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: titleStyle),
+              const SizedBox(height: 2),
+              Text(_subtitle(t, isCur: isCur), style: TextStyle(fontSize: 12, color: look.sub)),
+            ]),
+          ),
+          trailing,
+        ]),
+      ),
+    );
+  }
+
+  // ---------------- iOS 18（真 Cupertino 组件） ----------------
+  Widget _ios(BuildContext context, bool en, int md, List<MusicTrack> list, String? cur, bool playing) {
+    final ms = MusicState.instance;
+    final sec = _iosSecondary(context);
+    const ink = Color(0xFF1C1C1E);
+    return _iosPage(context, '音乐', [
+      _iosSection(context, children: [
+        cui.CupertinoListTile(
+          leading: const Text('🎵', style: TextStyle(fontSize: 22)),
+          title: const Text('音乐'),
+          subtitle: Text(en ? '已开启：进入游戏与浏览时自动播放音乐' : '已关闭：不播放任何音乐', maxLines: 2, overflow: TextOverflow.ellipsis),
+          trailing: cui.CupertinoSwitch(value: en, onChanged: (v) => ms.setEnabled(v)),
+        ),
+      ]),
+      _iosSection(context, children: [
+        _iosTile(
+          context,
+          leading: const Icon(cui.CupertinoIcons.music_note_2, size: 22, color: ink),
+          title: '导入音乐',
+          subtitle: '支持 mp3 / m4a / aac / wav / ogg / flac 等主流音频格式，可多选',
+          trailing: _busy ? '导入中…' : '选择文件',
+          onTap: _busy ? null : _import,
+        ),
+      ]),
+      _iosSection(
+        context,
+        header: '播放方式',
+        footer: musicModeDesc(md),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            child: cui.CupertinoSlidingSegmentedControl<int>(
+              groupValue: md,
+              backgroundColor: const Color(0xFFE9E9EF),
+              children: {
+                kMusicModeShuffle: const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+                  child: Text('随机', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                ),
+                kMusicModeSequential: const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+                  child: Text('列表从上往下', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                ),
+              },
+              onValueChanged: (v) {
+                if (v != null) ms.setMode(v);
+              },
+            ),
+          ),
+        ],
+      ),
+      if (list.isEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(32, 18, 32, 0),
+          child: Text(
+            '还没有音乐。点上面的「导入音乐」选择 mp3 / m4a / aac / wav / ogg / flac 等音频文件，导入后就会出现在这里，点一下即可播放。',
+            style: TextStyle(fontSize: 12.5, height: 1.5, color: sec),
+          ),
+        )
+      else
+        _iosSection(
+          context,
+          header: '音乐列表（${list.length} 首）',
+          children: [
+            for (final t in list)
+              cui.CupertinoListTile(
+                leading: Icon(t.id == cur ? cui.CupertinoIcons.music_note_2 : cui.CupertinoIcons.music_note_2, size: 22, color: t.id == cur ? cui.CupertinoColors.systemBlue : ink),
+                title: Text(
+                  t.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: t.id == cur ? FontWeight.w700 : FontWeight.w400, color: t.id == cur ? cui.CupertinoColors.systemBlue : ink),
+                ),
+                subtitle: Text(_subtitle(t, isCur: t.id == cur), maxLines: 1, overflow: TextOverflow.ellipsis),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  cui.CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(34, 34),
+                    onPressed: () => _toggleTrack(t),
+                    child: Icon(t.id == cur && playing ? cui.CupertinoIcons.pause_circle_fill : cui.CupertinoIcons.play_circle_fill, size: 28, color: cui.CupertinoColors.systemBlue),
+                  ),
+                  cui.CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(34, 34),
+                    onPressed: () => ms.removeTrack(t.id),
+                    child: const Icon(cui.CupertinoIcons.delete, size: 20, color: cui.CupertinoColors.systemRed),
+                  ),
+                ]),
+                onTap: () => _toggleTrack(t),
+              ),
+          ],
+        ),
+    ]);
   }
 }

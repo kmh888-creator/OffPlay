@@ -5,6 +5,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -44,13 +46,36 @@ object PackagerInstallState {
 
 class MainActivity : FlutterActivity() {
     private val channelName = "offplay/dev"
+    private val audioChannelName = "offplay/audio"
     private val packagerPkg = "com.kmh.offplay.packager"
     private val actionOpenPackager = "com.kmh.offplay.action.OPEN_PACKAGER"
     private val executor = Executors.newSingleThreadExecutor()
     private val reqCounter = AtomicInteger(4100)
+    private var audioChannel: MethodChannel? = null
+    private var player: MediaPlayer? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // v1.9：背景音乐播放器（MediaPlayer，纯本地文件播放）
+        val audio = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, audioChannelName)
+        audioChannel = audio
+        audio.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "play" -> {
+                    val path = call.argument<String>("path") ?: ""
+                    result.success(playAudio(path))
+                }
+                "pause" -> { try { if (player?.isPlaying == true) player?.pause() } catch (_: Throwable) {} ; result.success(true) }
+                "resume" -> { try { if (player != null && !player!!.isPlaying) player?.start() } catch (_: Throwable) {} ; result.success(true) }
+                "stop" -> { stopAudio(); result.success(true) }
+                "setVolume" -> {
+                    val v = (call.argument<Double>("volume") ?: 1.0).toFloat()
+                    try { player?.setVolume(v, v) } catch (_: Throwable) {}
+                    result.success(true)
+                }
+                else -> result.notImplemented()
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName).setMethodCallHandler { call, result ->
             when (call.method) {
                 "packagerInfo" -> result.success(mapOf(
@@ -79,7 +104,43 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun playAudio(path: String): Map<String, Any> {
+        stopAudio()
+        if (path.isEmpty()) return mapOf("ok" to false, "error" to "empty path")
+        return try {
+            val mp = MediaPlayer()
+            mp.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+            )
+            mp.setDataSource(path)
+            mp.setOnCompletionListener {
+                try { audioChannel?.invokeMethod("onComplete", null) } catch (_: Throwable) {}
+            }
+            mp.setOnErrorListener { _, _, _ ->
+                try { audioChannel?.invokeMethod("onError", null) } catch (_: Throwable) {}
+                true
+            }
+            mp.prepare()
+            mp.start()
+            player = mp
+            mapOf("ok" to true, "duration" to mp.duration)
+        } catch (e: Throwable) {
+            stopAudio()
+            mapOf("ok" to false, "error" to (e.message ?: "无法播放该音频"))
+        }
+    }
+
+    private fun stopAudio() {
+        try { player?.stop() } catch (_: Throwable) {}
+        try { player?.release() } catch (_: Throwable) {}
+        player = null
+    }
+
     override fun onDestroy() {
+        stopAudio()
         try { executor.shutdownNow() } catch (_: Throwable) {}
         super.onDestroy()
     }

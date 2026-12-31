@@ -55,7 +55,7 @@ void main() {
     expect(find.text('第三方游戏'), findsOneWidget);
     expect(find.text('导出游戏'), findsOneWidget);
     expect(find.text('开发者'), findsNWidgets(2)); // 分组标题 + 入口行
-    expect(find.textContaining('v1.8.0'), findsWidgets);
+    expect(find.textContaining('v1.9.0'), findsWidgets);
   });
 
   testWidgets('第三方游戏页显示已导入列表、可进入游戏、可删除', (tester) async {
@@ -211,7 +211,7 @@ void main() {
   });
 
   test('v1.6 版本号与打包器模板一致', () {
-    expect(kAppVersion, '1.8.0');
+    expect(kAppVersion, '1.9.0');
     expect(kSampleCatch, contains('void draw(Canvas g)'));
   });
 }

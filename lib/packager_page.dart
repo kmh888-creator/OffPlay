@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'thirdparty/pack.dart';
 import 'thirdparty/script_game.dart';
+import 'engine/base.dart';
 import 'theme.dart';
 import 'thirdparty/tp_samples.dart';
 import 'thirdparty_pages.dart' show kScriptDocText, exportPackToFile;
@@ -153,7 +154,8 @@ class _PackagerPageState extends State<PackagerPage> with SingleTickerProviderSt
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Scaffold(
+    return ResumeAware(
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('打包器'),
         bottom: TabBar(
@@ -172,6 +174,7 @@ class _PackagerPageState extends State<PackagerPage> with SingleTickerProviderSt
           _buildEditor(cs),
           _buildCheatSheet(cs),
         ],
+      ),
       ),
     );
   }
@@ -206,7 +209,7 @@ class _PackagerPageState extends State<PackagerPage> with SingleTickerProviderSt
           children: [
             _li('Android：设置 → 开发者 → 打包器。第一次会提示「安装打包器」，装完桌面上没有它的图标（完全隐藏），只能从 OffPlay 里打开；'),
             _li('iOS：设置 → 开发者 → 打包器，已经内置在 App 里，就是现在这个页面；'),
-            _li('电脑：也可以用浏览器打开 Release 里的 OffPlay-1.8.0-maker.html，功能完全一样。'),
+            _li('电脑：也可以用浏览器打开 Release 里的 OffPlay-1.9.0-maker.html，功能完全一样。'),
           ],
         ),
         _StepCard(

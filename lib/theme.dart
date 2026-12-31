@@ -141,6 +141,10 @@ ThemeData _iosTheme() {
     colorScheme: scheme,
     scaffoldBackgroundColor: const Color(0xFFF2F2F7),
     splashFactory: NoSplash.splashFactory,
+    // v1.9：Material Theme 会顺带插入一个由 Material 字体推导的 CupertinoTheme，若不覆盖，
+    // iOS 18 风格下导航栏 Hero 转场（在 Overlay 层，位于页面内 CupertinoTheme 之外）会出现
+    // “大标题 inherit:true / 小标题 inherit:false” 混用，debug 下断言失败、release 下标题样式跳变。
+    cupertinoOverrideTheme: buildCupertinoTheme(),
   );
 }
 
@@ -152,8 +156,11 @@ cui.CupertinoThemeData buildCupertinoTheme() {
     scaffoldBackgroundColor: cui.CupertinoColors.systemGroupedBackground,
     barBackgroundColor: cui.CupertinoColors.systemGroupedBackground,
     textTheme: cui.CupertinoTextThemeData(
-      navLargeTitleTextStyle: TextStyle(fontSize: 34, fontWeight: FontWeight.w700, color: cui.CupertinoColors.label),
-      navTitleTextStyle: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: cui.CupertinoColors.label),
+      // v1.9：导航栏 Hero 转场会把大标题/小标题样式与 navActionTextStyle 做 TextStyle.lerp，
+      // 三者 inherit 必须一致（默认 navActionTextStyle 是 inherit:false，这里显式给 inherit:true）。
+      navLargeTitleTextStyle: TextStyle(inherit: true, fontSize: 34, fontWeight: FontWeight.w700, color: cui.CupertinoColors.label),
+      navTitleTextStyle: TextStyle(inherit: true, fontSize: 17, fontWeight: FontWeight.w600, color: cui.CupertinoColors.label),
+      navActionTextStyle: TextStyle(inherit: true, fontSize: 17, fontWeight: FontWeight.w400, color: cui.CupertinoColors.systemBlue),
     ),
   );
 }
@@ -169,20 +176,24 @@ PageRoute<T> appRoute<T>(WidgetBuilder b) {
 /// 统一的页面外壳：iOS 18 风格用真正的 CupertinoPageScaffold + 导航栏，其余用 Material Scaffold + AppBar。
 Widget styleScaffold(BuildContext context, {required String title, required Widget body, Widget? trailing, Color? backgroundColor}) {
   if (AppTheme.isIOSStyle) {
-    return cui.CupertinoPageScaffold(
-      backgroundColor: backgroundColor ?? cui.CupertinoColors.systemGroupedBackground,
-      navigationBar: cui.CupertinoNavigationBar(
-        middle: Text(title),
-        trailing: trailing,
+    return ResumeAware(
+      child: cui.CupertinoPageScaffold(
         backgroundColor: backgroundColor ?? cui.CupertinoColors.systemGroupedBackground,
-        border: null,
+        navigationBar: cui.CupertinoNavigationBar(
+          middle: Text(title),
+          trailing: trailing,
+          backgroundColor: backgroundColor ?? cui.CupertinoColors.systemGroupedBackground,
+          border: null,
+        ),
+        child: body,
       ),
-      child: body,
     );
   }
-  return Scaffold(
-    backgroundColor: backgroundColor,
-    appBar: AppBar(title: Text(title), actions: trailing == null ? null : [trailing]),
-    body: body,
+  return ResumeAware(
+    child: Scaffold(
+      backgroundColor: backgroundColor,
+      appBar: AppBar(title: Text(title), actions: trailing == null ? null : [trailing]),
+      body: body,
+    ),
   );
 }

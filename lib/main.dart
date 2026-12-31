@@ -6,12 +6,15 @@ import 'theme.dart';
 import 'settings.dart';
 import 'thirdparty/pack.dart';
 import 'thirdparty/tp_store.dart';
+import 'music.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppState.init();
   await AppTheme.load();
   await TpStore.ensureInit();
+  ResumeRepaint.instance.ensure(); // v1.9：退后台贴图失效修复
+  await MusicState.ensureInit(); // v1.9：背景音乐（开关开启时启动即自动播放）
   runApp(const OffPlayApp());
 }
 
@@ -26,11 +29,16 @@ class OffPlayApp extends StatelessWidget {
         return ValueListenableBuilder<Color>(
           valueListenable: AppTheme.seed,
           builder: (context, seed, __) {
-            return MaterialApp(
-              title: 'OffPlay',
-              debugShowCheckedModeBanner: false,
-              theme: buildTheme(style, seed),
-              home: const HomePage(),
+            // v1.9：根节点统一套 CupertinoTheme，iOS 18 风格下 CupertinoPageRoute 的导航栏 Hero 转场
+            // 在 Overlay 里也能拿到同一套 Cupertino 文本样式（否则大标题/小标题样式 inherit 不一致会断言失败）。
+            return cui.CupertinoTheme(
+              data: buildCupertinoTheme(),
+              child: MaterialApp(
+                title: 'OffPlay',
+                debugShowCheckedModeBanner: false,
+                theme: buildTheme(style, seed),
+                home: const HomePage(),
+              ),
             );
           },
         );
@@ -45,15 +53,39 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   String cat = '全部';
   String query = '';
+  int _epoch = 0;
   final SearchController _searchCtl = SearchController();
 
   @override
+  void initState() {
+    super.initState();
+    try {
+      WidgetsBinding.instance.addObserver(this);
+    } catch (_) {}
+  }
+
+  @override
   void dispose() {
+    try {
+      WidgetsBinding.instance.removeObserver(this);
+    } catch (_) {}
     _searchCtl.dispose();
     super.dispose();
+  }
+
+  /// v1.9：退后台回来时整页用新 Key 重建（丢弃旧图层重新光栅化，贴图恢复显示）。
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      setState(() {
+        _epoch++;
+        query = '';
+        _searchCtl.clear();
+      });
+    }
   }
 
   Future<void> _open(GameEntry g) async {
@@ -68,7 +100,9 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<List<ThirdPartyGame>>(
+    return KeyedSubtree(
+      key: ValueKey<int>(_epoch),
+      child: ValueListenableBuilder<List<ThirdPartyGame>>(
       valueListenable: TpStore.games,
       builder: (context, tpGames, _) => ValueListenableBuilder<bool>(
       valueListenable: AppTheme.dualMode,
@@ -92,6 +126,7 @@ class _HomePageState extends State<HomePage> {
             return _ios(context, dual, all, activeCat, list);
         }
       },
+    ),
     ),
     );
   }

@@ -12,6 +12,7 @@
 | **v1.5.0** | **图标更新：全新 App 图标（参照 iOS 18 自带应用简约风格）—— 天蓝→宝石蓝对角渐变 + 居中 2×2 白色圆角方块；Android 补齐自适应图标（前景/背景分层 + anydpi-v26），生成脚本 `tools/make_icon.py`** |
 | **v1.6.0** | **开发者工具版：设置新增「开发者」页（可打开打包器）；Android 打包器独立成隐藏 APK（`com.kmh.offplay.packager`，无桌面入口，只能从 OffPlay 拉起，内嵌图文教程 + 3 模板 + 试玩 + 导出 `.offpack`）；Android 交付改为 **XAPK（OffPlay + 打包器两 APK）+ 自研 OffPlay Installer APK**（打开即自动安装、分块写入显示进度、装完自动卸载自己）；iOS 端打包器直接内置（`lib/packager_page.dart`，4 张教程插画 + 模板 + 试玩 + 导出）；`tools/maker.html` 同步加入新手图文教程、3 个模板与原生保存桥** |
 | **v1.7.0** | **六轮 bug 排查修复版：修复 Doodle Jump 平台碰撞坐标混用（镜头移动后“在平台下方凭空弹起”）、螺旋跳跃缺口相位跳变、冰面滑行兜底关卡宝石不可达、麻将消消乐随机死局、连连看开局/洗牌死局、倒水排序不可解牌面、OffScript 递归上限失效、设置页游戏数量常量过期、窄屏(320dp)首页与俄罗斯方块按钮溢出等 14 项问题；新增 `audit_v17_test`（目录/ID 一致性）与 `narrow_v17_test`（320×568 窄屏布局回归）两套回归测试，测试总数 525 项** |
+| **v1.9.0** | **退后台贴图修复 + 游戏音乐版：① 修复 App 切到后台再回前台后贴图（emoji 精灵/画布图层）无法显示的问题——回前台时清空 Flutter 图片缓存并对所有游戏页/首页/设置页/打包器整页换 Key 重建重绘（`ResumeRepaint` + `ResumeAware`，放进 `lib/engine/base.dart`），同时切后台暂停游戏计时器、回前台恢复；② 设置新增「音乐」页：最上面是开关，紧接着是导入（支持 mp3 / m4a / aac / wav / ogg / flac / opus / wma / aiff / aif / mid，可多选，复制进应用私有目录），下面是播放方式（随机播放 / 列表顺序从上往下），最下面是音乐列表（点曲目即播、播放/暂停、删除，可删除正在播的那首自动接续）；原生播放器 Android `MediaPlayer`、iOS `AVAudioPlayer`（后台继续播放），通过 `MethodChannel("offplay/audio")` 对接，开关/播放方式/列表持久化，开关开启时启动自动续播；③ iOS 18 风格修复导航栏 Hero 转场 TextStyle inherit 不一致（`cupertinoOverrideTheme` + `navActionTextStyle`）；新增 `test/v19_test.dart`** |
 | **v1.8.0** | **真风格 + 精简变种版：① Android「Material 3」改为真正的 Material 3 组件（SliverAppBar.large / SearchBar / ChoiceChip / Card.filled / ListTile / Divider / SegmentedButton 等，Material You `ColorScheme.fromSeed` 可换主题色），iOS「iOS 18」改为真正的 Cupertino 组件（CupertinoPageScaffold / CupertinoSliverNavigationBar 大标题 / CupertinoSearchTextField / CupertinoListSection.insetGrouped / CupertinoListTile / CupertinoSlidingSegmentedControl / CupertinoPageRoute 右滑返回），不再手绘“高仿”；原自绘仿 MIUI 的 miuix 风格已移除（旧配置自动回落默认风格）；② 精简变种：一款游戏的变种不超过 2 个（每族最多 3 款）—— 合成大西瓜 13→3（标准 / 合成饮料 / 极速）、俄罗斯方块 4→3（去掉迷你）、贪吃蛇 4→3（去掉迷宫）；目录变为 单人 116 + 双人 24 = 140 款；新增 `audit_v18_test` 校验组件类型与变种上限** |
 
 ## v1.2.0：第三方游戏
@@ -86,6 +87,51 @@ tools/maker.html                   OffPlay 游戏文件制作器（单文件网�
 tools/gen_sample_pack.dart         生成示例 .offpack
 test/thirdparty_test.dart          解释器/打包/示例脚本单测
 test/thirdparty_ui_test.dart       ScriptGame 与三个页面的组件测试
+```
+
+## v1.9.0：退后台贴图修复 · 游戏音乐
+
+### 1. 退后台后贴图无法显示（已修复）
+- **现象**：App 切到后台（锁屏 / 切到别的 App）再回来，游戏里的贴图（画布用 `TextPainter` 画的 emoji 精灵、`Image.asset` 插画）变成空白或一直不刷新。
+- **原因**：回前台后引擎回收了 GPU 纹理 / 字形图集，但 Flutter 认为界面“没变化”不会重新光栅化未变的图层（`RepaintBoundary` 里的游戏画布、列表项）。
+- **修复**（`lib/engine/base.dart`）：
+  - 新增 `ResumeRepaint`（`WidgetsBindingObserver`）：收到 `resumed`（或系统内存告急 `didHaveMemoryPressure`）时清空 `imageCache` 并递增 `epoch`；
+  - 新增 `ResumeAware`：用 `ValueListenableBuilder` + `KeyedSubtree(key: ValueKey(epoch))` 包住页面，`epoch` 一变就整页换新 Key 重建、全部重新光栅化。游戏页（`ArcadeState`）、首页、设置/个性化/模式/关于/开发者、音乐页、打包器、第三方游戏页全部已包；
+  - `ArcadeState` 同时监听生命周期：切到后台（`paused`/`hidden`）暂停 `Timer`（游戏不在后台空转耗电），回前台重启计时并强制 `setState`；
+  - 首页回前台时额外清空搜索框并让列表重新构建。
+
+### 2. 设置 → 音乐（新增）
+入口：设置 → 游戏 分组第一行「🎵 音乐」（显示“已开启/已关闭 · 列表 N 首”）。页面从上到下依次是：
+
+| 位置 | 内容 |
+| --- | --- |
+| 最上面 | **开关**：打开后自动开始播放（有当前曲目则继续，否则按播放方式挑一首）；关闭即停止 |
+| 紧接着 | **导入**：调系统文件选择器，可多选；支持 `mp3 / m4a / aac / wav / ogg / flac / opus / wma / aiff / aif / mid`，文件复制进应用私有目录 `music/`，不依赖原文件与网络 |
+| 中间 | **播放方式**：`随机播放`（每首播完随机抽下一首，不会连着重复同一首）/ `列表顺序（从上往下）`（从最上面一首开始依次往下，播完回到第一首） |
+| 最下面 | **音乐列表（N 首）**：每行显示曲名、格式/大小；点歌名即播放该曲，行尾按钮播放/暂停、删除（删正在播的那首会自动接着播下一首，全删完则停止）；空列表有提示文案 |
+
+三种外观（默认 / 真 Material 3 / 真 iOS 18 Cupertino）都有对应的原生控件实现：iOS 18 用 `CupertinoSwitch`、`CupertinoSlidingSegmentedControl`、`CupertinoListTile`；M3 用 `SwitchListTile`、`SegmentedButton`、`ListTile`。开关、播放方式、列表都持久化到 `SharedPreferences`，重新打开 App 还在，开关开着时启动自动续播。
+
+**原生播放器**（不引入任何第三方音频插件，纯本地离线）：
+- Android `MainActivity.kt`：`MediaPlayer`（音乐流音频属性、支持后台与息屏继续播放）；
+- iOS `AppDelegate.swift`：`AVAudioPlayer` + `AVAudioSession(.playback)`，`Info.plist` 增加 `UIBackgroundModes: audio`；
+- Dart 侧 `lib/music.dart` 通过 `MethodChannel("offplay/audio")` 调用 `play / pause / resume / stop / setVolume`，原生在播完/出错时回调 `onComplete / onError`；播放失败的曲目给出提示，连续多首失败会自动跳过并在全部失败时停止（不会死循环）。
+
+### 3. 顺带修复
+- iOS 18 风格下从设置页进入子页面时，导航栏 Hero 转场会断言 `Failed to interpolate TextStyles with different inherit values`（大标题 34pt 与返回按钮 `navActionTextStyle` 的 `inherit` 不一致）→ `buildCupertinoTheme()` 显式给 `navActionTextStyle`，`_iosTheme()` 加 `cupertinoOverrideTheme`，根 `MaterialApp` 外再包一层 `CupertinoTheme`。
+
+### 4. 源码位置（v1.9.0 新增/修改）
+```
+lib/music.dart                       音乐模型、播放顺序算法、MusicState（导入/列表/开关/模式/播放控制）
+lib/settings.dart                    MusicPage（三风格）+ 设置页「音乐」入口
+lib/engine/base.dart                 ResumeRepaint / ResumeAware / ArcadeState 生命周期
+lib/main.dart                        根节点 CupertinoTheme、首页退后台回前台重建
+lib/theme.dart                       buildCupertinoTheme 补 navActionTextStyle、_iosTheme 加 cupertinoOverrideTheme
+lib/packager_page.dart               包 ResumeAware
+android/app/src/main/kotlin/com/kmh/offplay/MainActivity.kt   offplay/audio 通道（MediaPlayer）
+ios/Runner/AppDelegate.swift         offplay/audio 通道（AVAudioPlayer）
+ios/Runner/Info.plist                UIBackgroundModes: audio
+test/v19_test.dart                   贴图修复 / 生命周期 / 音乐顺序算法 / 列表持久化 / 三种风格音乐页 / 窄屏
 ```
 
 ## v1.8.0：真正的组件风格 · 精简变种

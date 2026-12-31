@@ -21,12 +21,70 @@ class AppState {
   static Future<void> addPlay(String id) async => await _p?.setInt('plays_$id', plays(id) + 1);
 }
 
+/// v1.9：退后台再回来「贴图不显示」修复。
+///
+/// Android / iOS 在应用切到后台时可能回收 GPU 上下文、字形图集与图片缓存；回到前台后，
+/// 之前已经光栅化好的图层里引用的贴图（画布上的 emoji 精灵、图片、渐变）就会失效变空白，
+/// 而 Flutter 默认不会重绘“没有变化”的图层，于是贴图一直不显示。
+///
+/// 处理方式：监听生命周期（以及系统内存告急），回到前台时：
+///  1) 清空 Flutter 图片缓存（imageCache.clear() / clearLiveImages()）
+///  2) 递增 [epoch] —— 所有页面/画布通过 [ResumeAware] 以新 Key 整体重建，
+///     丢弃旧图层并重新光栅化，贴图立即恢复。
+class ResumeRepaint with WidgetsBindingObserver {
+  ResumeRepaint._();
+  static final ResumeRepaint instance = ResumeRepaint._();
+
+  final ValueNotifier<int> epoch = ValueNotifier<int>(0);
+  bool _observing = false;
+
+  void ensure() {
+    if (_observing) return;
+    _observing = true;
+    try {
+      WidgetsBinding.instance.addObserver(this);
+    } catch (_) {}
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) bounce();
+  }
+
+  @override
+  void didHaveMemoryPressure() => bounce();
+
+  /// 清理图片缓存并要求所有画布重建（回前台 / 内存告急时调用）。
+  void bounce() {
+    try {
+      final cache = PaintingBinding.instance.imageCache;
+      cache.clear();
+      cache.clearLiveImages();
+    } catch (_) {}
+    epoch.value = epoch.value + 1;
+  }
+}
+
+/// 包一层：当 [ResumeRepaint.epoch] 变化时用全新 Key 重建子树（丢弃旧图层，重新光栅化贴图）。
+class ResumeAware extends StatelessWidget {
+  final Widget child;
+  const ResumeAware({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: ResumeRepaint.instance.epoch,
+      builder: (context, ep, _) => KeyedSubtree(key: ValueKey<int>(ep), child: child),
+    );
+  }
+}
+
 /// 统一的游戏页面骨架：标题栏 + 得分/最高分 + 暂停/重开 + 结算浮层。
 abstract class ArcadeGame extends StatefulWidget {
   const ArcadeGame({super.key});
 }
 
-abstract class ArcadeState<T extends ArcadeGame> extends State<T> {
+abstract class ArcadeState<T extends ArcadeGame> extends State<T> with WidgetsBindingObserver {
   int score = 0;
   int best = 0;
   bool over = false;
@@ -34,6 +92,7 @@ abstract class ArcadeState<T extends ArcadeGame> extends State<T> {
   bool newRecord = false;
   String? resultMsg;
   Timer? _timer;
+  bool _bgSuspended = false;
 
   String get id;
   String get title;
@@ -58,7 +117,21 @@ abstract class ArcadeState<T extends ArcadeGame> extends State<T> {
   @override
   void initState() {
     super.initState();
+    ResumeRepaint.instance.ensure();
+    try {
+      WidgetsBinding.instance.addObserver(this);
+    } catch (_) {}
     _boot();
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    _timer = null;
+    if (!autoTick) return;
+    _timer = Timer.periodic(tick, (_) {
+      if (over || paused || !mounted) return;
+      step();
+    });
   }
 
   void _boot() {
@@ -68,18 +141,34 @@ abstract class ArcadeState<T extends ArcadeGame> extends State<T> {
     paused = false;
     newRecord = false;
     resultMsg = null;
+    _bgSuspended = false;
     reset();
-    _timer?.cancel();
-    if (autoTick) {
-      _timer = Timer.periodic(tick, (_) {
-        if (over || paused || !mounted) return;
-        step();
-      });
+    _startTimer();
+  }
+
+  /// v1.9：切到后台时暂停计时器（游戏不再在后台空转/耗电），回到前台时恢复计时并强制重绘贴图。
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      if (_timer != null) {
+        _timer!.cancel();
+        _timer = null;
+        _bgSuspended = true;
+      }
+    } else if (state == AppLifecycleState.resumed) {
+      if (_bgSuspended) {
+        _bgSuspended = false;
+        _startTimer();
+      }
+      if (mounted) setState(() {});
     }
   }
 
   @override
   void dispose() {
+    try {
+      WidgetsBinding.instance.removeObserver(this);
+    } catch (_) {}
     _timer?.cancel();
     super.dispose();
   }
@@ -149,7 +238,7 @@ abstract class ArcadeState<T extends ArcadeGame> extends State<T> {
                     child: Text(hint, style: TextStyle(fontSize: 12, height: 1.25, color: sub), maxLines: 3, overflow: TextOverflow.ellipsis),
                   ),
                 ),
-              Expanded(child: Center(child: play(context))),
+              Expanded(child: Center(child: ResumeAware(child: play(context)))),
             ],
           ),
           if (over) _overlay(false),
