@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.kmh.offplay.packager"
+    android:versionCode="7"
+    android:versionName="1.6.0">
+
+    <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="36"/>
+
+    <!-- 完全隐藏：没有 LAUNCHER 入口，只能由 OffPlay 通过自定义 action 拉起 -->
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="OffPlay 打包器"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.NoActionBar">
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode|smallestScreenSize"
+            android:exported="true"
+            android:label="OffPlay 打包器"
+            android:launchMode="singleTop"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="com.kmh.offplay.action.OPEN_PACKAGER"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

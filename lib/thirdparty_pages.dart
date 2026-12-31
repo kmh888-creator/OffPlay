@@ -44,9 +44,9 @@ Future<List<ThirdPartyGame>> importPackFromFile() async {
 }
 
 /// 导出所选游戏为 .offpack；返回保存位置（Uri）或 null（用户取消）。
-Future<Uri?> exportPackToFile(List<ThirdPartyGame> games, {String? packName}) async {
+Future<Uri?> exportPackToFile(List<ThirdPartyGame> games, {String? packName, String? fileName}) async {
   final bytes = encodePack(games, packName: packName ?? 'OffPlay 游戏包');
-  final name = 'offplay-${_stamp()}.$kPackExt';
+  final name = fileName ?? 'offplay-${_stamp()}.$kPackExt';
   try {
     return await FilePicker.saveFile(fileName: name, bytes: bytes, mimeType: kPackMime, dialogTitle: '导出 OffPlay 游戏包');
   } on UnimplementedError catch (_) {
@@ -421,10 +421,8 @@ class _ExportPageState extends State<ExportPage> {
 // ============================================================
 // 脚本说明 / 制作器入口
 // ============================================================
-class ScriptDocPage extends StatelessWidget {
-  const ScriptDocPage({super.key});
-
-  static const String _doc = r'''
+/// 脚本说明全文（「脚本说明 / 制作器」页和内置打包器的「脚本速查」共用）。
+const String kScriptDocText = r'''
 一、第三方游戏是什么
 第三方游戏是用 OffScript 写的单机小游戏。OffScript 与内置游戏使用同一种语言（Dart 语法子集），由 App 内置的解释器运行，所以导入后无需重新安装 App 就能玩、记最高分、再导出。
 
@@ -492,6 +490,10 @@ void onTap(double tx, double ty) { x = tx; }
 设置 → 导出游戏：勾选任意多个已导入的第三方游戏 → 导出为 .offpack。该文件可直接再次导入本 App，也可以发给别人用。
 ''';
 
+class ScriptDocPage extends StatelessWidget {
+  const ScriptDocPage({super.key});
+
+
   @override
   Widget build(BuildContext context) {
     final fg = Theme.of(context).colorScheme.onSurface;
@@ -530,7 +532,7 @@ void onTap(double tx, double ty) { x = tx; }
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: SelectableText(
-                _doc.trim(),
+                kScriptDocText.trim(),
                 style: TextStyle(fontSize: 12.5, color: fg.withValues(alpha: 0.82), height: 1.5),
               ),
             ),

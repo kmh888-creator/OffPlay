@@ -10,6 +10,7 @@
 | **v1.3.0** | **质量修复版：重绘坦克（去掉汽车 emoji）、修复双人乒乓/冰球/坦克/拔河画面冻结并支持双人同时多指操作、合成大西瓜拖动瞄准、小恐龙二段跳与下蹲、贪吃蛇转向队列、泡泡龙拖拽发射、愤怒小鸟换鸟、心算负数、跳一跳蓄力等** |
 | **v1.4.0** | **内容扩充版：新增 26 款单人游戏（棍子英雄、登山赛车、割绳子、炸弹人、青蛙过河、黄金矿工、导弹防御、登月舱、直升机穿洞、滑雪大冒险、三消堆叠、激光反射、瓶子翻转、颜色切换、螺旋跳跃、点球大战、台球、塔防、孔明棋、海战棋、猜单词、麻将消消乐、数字配对、颜色填充、冰面滑行、抓娃娃机）与 10 款双人同屏游戏（双人相扑、双人打砖块、双人抢金币、双人点点围地、双人投篮对决、双人打地鼠、双人炸弹人、双人飙车、双人泡泡对决、双人心算竞速）—— 共 152 款（单人 128 + 双人 24）** |
 | **v1.5.0** | **图标更新：全新 App 图标（参照 iOS 18 自带应用简约风格）—— 天蓝→宝石蓝对角渐变 + 居中 2×2 白色圆角方块；Android 补齐自适应图标（前景/背景分层 + anydpi-v26），生成脚本 `tools/make_icon.py`** |
+| **v1.6.0** | **开发者工具版：设置新增「开发者」页（可打开打包器）；Android 打包器独立成隐藏 APK（`com.kmh.offplay.packager`，无桌面入口，只能从 OffPlay 拉起，内嵌图文教程 + 3 模板 + 试玩 + 导出 `.offpack`）；Android 交付改为 **XAPK（OffPlay + 打包器两 APK）+ 自研 OffPlay Installer APK**（打开即自动安装、分块写入显示进度、装完自动卸载自己）；iOS 端打包器直接内置（`lib/packager_page.dart`，4 张教程插画 + 模板 + 试玩 + 导出）；`tools/maker.html` 同步加入新手图文教程、3 个模板与原生保存桥** |
 
 ## v1.2.0：第三方游戏
 
@@ -85,12 +86,52 @@ test/thirdparty_test.dart          解释器/打包/示例脚本单测
 test/thirdparty_ui_test.dart       ScriptGame 与三个页面的组件测试
 ```
 
+## v1.6.0：开发者 · 打包器 · XAPK / Installer
+
+### 1. 设置 → 开发者
+设置页最下方新增「开发者」分组：显示 OffPlay 版本、运行平台、第三方游戏数量、脚本包格式，以及核心入口 **打包器**。
+
+### 2. 打包器
+- **Android**：独立 APK，包名 `com.kmh.offplay.packager`，**没有 LAUNCHER 入口**（装完桌面无图标、完全隐藏），只能由 OffPlay 通过 `com.kmh.offplay.action.OPEN_PACKAGER` 拉起。
+  第一次在「设置 → 开发者 → 安装打包器」时由 OffPlay 用 `PackageInstaller` 会话从内嵌 `assets/packager.apk` 写入并回报进度（“安装未知应用”权限需在系统设置里允许一次；系统安装确认框无法被普通应用绕开）。
+  打包器本体是一个 WebView 加载 `assets/maker.html`（与仓库 `tools/maker.html` 同源），并通过 `window.OffPlaySave.save(name, base64)` 桥接系统「保存到…」对话框写出 `.offpack`。
+- **iOS**：不使用第二个包，打包器直接内置在 App 里（`lib/packager_page.dart`）：图文教程（4 步 + 4 张插画）、模板（接苹果 / 打砖块 / 跳跃小鸟）、代码编辑、**试玩**（内置 `ScriptGame` 引擎直接跑）、**导出 `.offpack`**（系统保存对话框）。
+- **教程**：4 步图文教程「脚本与 .offpack 是什么 → 从设置打开打包器 → 选模板改一改 → 导入 OffPlay 开玩」+ 常见问题 + 脚本函数速查，`tools/maker.html` 与内置打包器里内容一致，新手照着点即可。
+
+### 3. Android 交付形态：XAPK + OffPlay Installer
+| 文件 | 说明 |
+| --- | --- |
+| `OffPlay-1.6.0.xapk` | zip：`manifest.json` + `com.kmh.offplay.apk` + `com.kmh.offplay.packager.apk` + `icon.png`（`manifest.json` 为标准 XAPK 字段，并附带 `apks` 数组列出两个包） |
+| `OffPlay-1.6.0-installer.apk` | 自研安装器（`com.kmh.offplay.installer`）：内嵌上面两个 APK，打开自动依次安装、自写 `PackageInstaller` 会话分块写入并显示进度条/百分比/日志，两个包装完自动拉起 OffPlay 并卸载自己 |
+
+说明：有 root（`su` 可用）时安装器用 `pm install -r -t` 静默安装、`pm uninstall` 静默卸载自己；无 root 时 `PackageInstaller` 在首次安装/覆盖安装时仍会弹出系统「是否安装」确认框（Android 安全机制，普通应用无法跳过），日志与进度会同步显示，装完用系统卸载确认框卸载安装器。
+
+### 4. 源码位置（v1.6.0 新增）
+```
+lib/devtools.dart                    开发者页原生桥（offplay/dev MethodChannel）
+lib/packager_page.dart               iOS 内置打包器（教程/模板/编辑/试玩/导出）
+lib/settings.dart                    + 开发者分组与 DeveloperPage
+android/app/src/main/kotlin/com/kmh/offplay/MainActivity.kt   查询/拉起/安装打包器 + PkgInstallReceiver
+android_extras/offplay/              CI 用：flutter create 后覆盖的 MainActivity.kt 与 AndroidManifest.xml
+android_extras/packager/             打包器 APK 源码（WebView + SaveBridge + 文件选择）
+android_extras/installer/            安装器 APK 源码（自动安装 / 进度 / 自卸载）
+assets/tutorial/step1..4.jpg         新手教程插画
+tools/build_android_extras.sh        aapt2 + javac + d8 + zipalign + apksigner 直编（无需 Gradle）
+```
+
+
 ## 构建
 
 ```bash
 flutter pub get
 flutter test
+# ① 先编 Android 隐藏打包器 → 自动同步到 assets/packager.apk（OffPlay 会内嵌它）
+bash tools/build_android_extras.sh packager
+# ② 编 OffPlay APK
 flutter build apk --release
-# iOS（macOS）：flutter build ios --release --no-codesign → 打包 Payload → .ipa
+# ③ 编安装器 APK（内嵌 OffPlay + 打包器）与 XAPK
+bash tools/build_android_extras.sh installer
+bash tools/build_android_extras.sh xapk
+# iOS（macOS）：flutter build ios --release --no-codesign → 打包 Payload → .ipa（打包器已内置，无需额外产物）
 ```
 见 `.github/workflows/build.yml`（iOS 未签名 IPA 与 Android APK 均由 GitHub Actions 构建并发布到 Releases）。
