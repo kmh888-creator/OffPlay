@@ -1,5 +1,5 @@
-# v1.9.0 build (retry #2 after GitHub macOS runner capacity error)
-name: Build OffPlay v1.9.0
+# v2.0.0 build (favorites long-press dialog + game animations)
+name: Build OffPlay v2.0.0
 
 on:
   workflow_dispatch:
@@ -25,7 +25,7 @@ jobs:
 
       - name: Restore source bundle
         run: |
-          curl -fsSL --retry 4 --retry-delay 5 --connect-timeout 20 --max-time 180 -o /tmp/src.tgz "https://aka.doubaocdn.com/s/4Qvb7BCtsV"
+          curl -fsSL --retry 4 --retry-delay 5 --connect-timeout 20 --max-time 180 -o /tmp/src.tgz "https://aka.doubaocdn.com/s/HVSD2Icrwa"
           tar xzf /tmp/src.tgz -C .
           rm -f test/widget_test.dart
           ls -la lib lib/thirdparty tools android_extras assets assets/tutorial | head -60
@@ -35,7 +35,7 @@ jobs:
           flutter create --platforms=android,ios --org com.kmh --project-name offplay .
           rm -f test/widget_test.dart
 
-      - name: Apply v1.9 Android overrides (MainActivity + Manifest)
+      - name: Apply v2.0 Android overrides (MainActivity + Manifest)
         run: |
           cp android_extras/offplay/MainActivity.kt android/app/src/main/kotlin/com/kmh/offplay/MainActivity.kt
           cp android_extras/offplay/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
@@ -51,7 +51,7 @@ jobs:
           git config user.name "OffPlay Bot"
           git config user.email "bot@users.noreply.github.com"
           git add -A
-          git commit -m "Sync OffPlay v1.9.0 source: resume-repaint texture fix + game music player [skip ci]" || echo "nothing to commit"
+          git commit -m "Sync OffPlay v2.0.0 source: long-press favorite dialog + game animations [skip ci]" || echo "nothing to commit"
           git pull --rebase origin main || true
           git push origin HEAD:main
 
@@ -81,13 +81,13 @@ jobs:
           rm -rf Payload
           mkdir -p Payload
           cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
-          zip -qry OffPlay-1.9.0-unsigned.ipa Payload
-          ls -la OffPlay-1.9.0-unsigned.ipa
+          zip -qry OffPlay-2.0.0-unsigned.ipa Payload
+          ls -la OffPlay-2.0.0-unsigned.ipa
 
       - uses: actions/upload-artifact@v4
         with:
           name: ios-ipa
-          path: OffPlay-1.9.0-unsigned.ipa
+          path: OffPlay-2.0.0-unsigned.ipa
           if-no-files-found: error
 
   android:
@@ -127,17 +127,17 @@ jobs:
         run: |
           bash tools/build_android_extras.sh installer
           bash tools/build_android_extras.sh xapk
-          cp build_extras/OffPlay-1.9.0.xapk .
-          cp build_extras/OffPlay-1.9.0-installer.apk .
-          ls -la OffPlay-1.9.0.xapk OffPlay-1.9.0-installer.apk
-          unzip -l OffPlay-1.9.0.xapk
+          cp build_extras/OffPlay-2.0.0.xapk .
+          cp build_extras/OffPlay-2.0.0-installer.apk .
+          ls -la OffPlay-2.0.0.xapk OffPlay-2.0.0-installer.apk
+          unzip -l OffPlay-2.0.0.xapk
 
       - uses: actions/upload-artifact@v4
         with:
           name: android-xapk
           path: |
-            OffPlay-1.9.0.xapk
-            OffPlay-1.9.0-installer.apk
+            OffPlay-2.0.0.xapk
+            OffPlay-2.0.0-installer.apk
           if-no-files-found: error
 
   release:
@@ -159,16 +159,16 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Create / update release v1.9.0
+      - name: Create / update release v2.0.0
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ls -la dist
-          cp tools/maker.html "dist/OffPlay-1.9.0-maker.html" || true
-          dart run tools/gen_sample_pack.dart "dist/OffPlay-1.9.0-sample.offpack" || true
-          NOTES="OffPlay v1.9.0 退后台贴图修复 + 游戏音乐版：① 修复 App 退到后台再回到前台后贴图（emoji 精灵/画布图层）无法显示的问题：回前台清空图片缓存并对所有页面整页换 Key 重建重绘（ResumeRepaint + ResumeAware），同时切后台暂停游戏计时器、回前台恢复；② 设置新增「音乐」页：最上面是开关，紧接着是导入（支持 mp3/m4a/aac/wav/ogg/flac/opus/wma/aiff/aif/mid，可多选），中间是播放方式（随机播放 / 列表顺序从上往下），最下面是音乐列表（点歌即播、暂停继续、删除、删当前曲目自动接续）；原生播放器 Android MediaPlayer、iOS AVAudioPlayer（支持后台继续播放）；开关/播放方式/列表持久化，开关开启时启动自动续播；③ iOS 18 风格修复导航栏 Hero 转场 TextStyle inherit 断言；新增 v19_test，测试总数 641 项；版本 1.9.0（versionCode 10）。"
-          if gh release view v1.9.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload v1.9.0 dist/* --clobber --repo "$GITHUB_REPOSITORY"
+          cp tools/maker.html "dist/OffPlay-2.0.0-maker.html" || true
+          dart run tools/gen_sample_pack.dart "dist/OffPlay-2.0.0-sample.offpack" || true
+          NOTES="OffPlay v2.0.0 收藏 + 游戏动画版：① 首页长按任意游戏卡片（默认 / Material 3 / iOS 18 三种风格、双人模式与第三方游戏均支持）弹出“是否收藏”弹窗，确认后写入本地收藏并在卡片显示星标，分类栏出现「⭐ 收藏」可一键筛出收藏的游戏，再长按可取消收藏（收藏清空后分类自动消失）；iOS 18 首页新增 Cupertino 胶囊分类栏；② 游戏动画：ArcadeState 新增 60fps 动画时钟（按需唤醒、结束自动停表、暂停/切后台冻结），2048 三种规格方块滑动补间 + 合并弹跳 + 新块回弹出现，俄罗斯方块滑行下落 + 消行白闪/胀大/缩小淡出 + 得分飘字，贪吃蛇平滑滑行 + 新尾巴弹出，合成大西瓜挤压弹跳 + 得分飘字，消消乐选中回弹 + 消除破碎 + 得分飘字，打砖块碎片粒子 + 小球拖尾，所有游戏统一分数弹跳与暂停/结算浮层入场动画；新增 lib/favorites.dart、lib/engine/anim.dart、v20_test，测试总数 662 项；版本 2.0.0（versionCode 11）。"
+          if gh release view v2.0.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload v2.0.0 dist/* --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create v1.9.0 dist/* --repo "$GITHUB_REPOSITORY" --target main --title "OffPlay v1.9.0" --notes "$NOTES"
+            gh release create v2.0.0 dist/* --repo "$GITHUB_REPOSITORY" --target main --title "OffPlay v2.0.0" --notes "$NOTES"
           fi
