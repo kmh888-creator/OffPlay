@@ -15,6 +15,7 @@ class AppState {
   }
 
   static bool get ready => _ready;
+  static SharedPreferences? get prefs => _p;
   static int best(String id) => _p?.getInt('best_$id') ?? 0;
   static Future<void> saveBest(String id, int v) async => await _p?.setInt('best_$id', v);
   static int plays(String id) => _p?.getInt('plays_$id') ?? 0;
@@ -32,6 +33,7 @@ abstract class ArcadeState<T extends ArcadeGame> extends State<T> {
   bool over = false;
   bool paused = false;
   bool newRecord = false;
+  String? resultMsg;
   Timer? _timer;
 
   String get id;
@@ -39,7 +41,9 @@ abstract class ArcadeState<T extends ArcadeGame> extends State<T> {
   String get hint => '';
   String get scoreLabel => '得分';
   String get overTitle => '游戏结束';
-  Color get bgColor => const Color(0xFF0F1218);
+  Color? get bgColor => null;
+  /// 结算浮层里显示的补充说明（如“玩家 1 获胜”）
+  String? get endDetail => null;
   Duration get tick => const Duration(milliseconds: 80);
   bool get autoTick => true;
   /// 关卡类游戏可关闭“得分”展示
@@ -64,6 +68,7 @@ abstract class ArcadeState<T extends ArcadeGame> extends State<T> {
     over = false;
     paused = false;
     newRecord = false;
+    resultMsg = null;
     reset();
     _timer?.cancel();
     if (autoTick) {
@@ -91,6 +96,7 @@ abstract class ArcadeState<T extends ArcadeGame> extends State<T> {
     if (over) return;
     if (bonus != null) score += bonus;
     over = true;
+    if (msg != null) resultMsg = msg;
     if (score > best) {
       best = score;
       newRecord = true;
@@ -103,8 +109,13 @@ abstract class ArcadeState<T extends ArcadeGame> extends State<T> {
 
   @override
   Widget build(BuildContext context) {
+    final th = Theme.of(context);
+    final cs = th.colorScheme;
+    final bg = bgColor ?? th.scaffoldBackgroundColor;
+    final fg = cs.onSurface;
+    final sub = fg.withValues(alpha: 0.62);
     return Scaffold(
-      backgroundColor: bgColor,
+      backgroundColor: bg,
       appBar: AppBar(
         title: Text(title),
         actions: [
@@ -136,7 +147,7 @@ abstract class ArcadeState<T extends ArcadeGame> extends State<T> {
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
                   child: SizedBox(
                     width: double.infinity,
-                    child: Text(hint, style: const TextStyle(fontSize: 12, color: Colors.white54), maxLines: 2, overflow: TextOverflow.ellipsis),
+                    child: Text(hint, style: TextStyle(fontSize: 12, color: sub), maxLines: 2, overflow: TextOverflow.ellipsis),
                   ),
                 ),
               Expanded(child: Center(child: play(context))),
@@ -149,42 +160,52 @@ abstract class ArcadeState<T extends ArcadeGame> extends State<T> {
     );
   }
 
-  Widget _stat(String label, String v) => Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
-          Text('$label ', style: const TextStyle(fontSize: 13, color: Colors.white60)),
-          Text(v, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
-        ],
-      );
+  Widget _stat(String label, String v) {
+    final fg = Theme.of(context).colorScheme.onSurface;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Text('$label ', style: TextStyle(fontSize: 13, color: fg.withValues(alpha: 0.6))),
+        Text(v, style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: fg)),
+      ],
+    );
+  }
 
-  Widget _overlay(bool isPause) => Positioned.fill(
+  Widget _overlay(bool isPause) {
+    final th = Theme.of(context);
+    final cs = th.colorScheme;
+    final fg = cs.onSurface;
+    final card = th.cardColor;
+    return Positioned.fill(
+      child: Container(
+        color: Colors.black54,
+        alignment: Alignment.center,
         child: Container(
-          color: Colors.black54,
-          alignment: Alignment.center,
-          child: Container(
-            width: 280,
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(color: const Color(0xFF1E232E), borderRadius: BorderRadius.circular(20)),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(isPause ? '已暂停' : overTitle, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
-                const SizedBox(height: 12),
-                if (!isPause) Text('$scoreLabel $score', style: const TextStyle(fontSize: 18, color: Colors.white)),
-                if (!isPause && newRecord) const Padding(padding: EdgeInsets.only(top: 4), child: Text('新纪录！', style: TextStyle(color: Color(0xFFFFC107), fontWeight: FontWeight.bold))),
-                const SizedBox(height: 16),
-                if (isPause)
-                  FilledButton(onPressed: () => setState(() => paused = false), child: const Text('继续游戏'))
-                else
-                  FilledButton(onPressed: restart, child: const Text('再来一局')),
-                const SizedBox(height: 4),
-                TextButton(onPressed: () => Navigator.of(context).maybePop(), child: const Text('返回列表')),
-              ],
-            ),
+          width: 280,
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(20)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(isPause ? '已暂停' : (resultMsg ?? overTitle), textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: fg)),
+              if (!isPause && endDetail != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(endDetail!, textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: fg.withValues(alpha: 0.7)))),
+              const SizedBox(height: 12),
+              if (!isPause && showScore) Text('$scoreLabel $score', style: TextStyle(fontSize: 18, color: fg)),
+              if (!isPause && showScore && newRecord) const Padding(padding: EdgeInsets.only(top: 4), child: Text('新纪录！', style: TextStyle(color: Color(0xFFFFC107), fontWeight: FontWeight.bold))),
+              const SizedBox(height: 16),
+              if (isPause)
+                FilledButton(onPressed: () => setState(() => paused = false), child: const Text('继续游戏'))
+              else
+                FilledButton(onPressed: restart, child: const Text('再来一局')),
+              const SizedBox(height: 4),
+              TextButton(onPressed: () => Navigator.of(context).maybePop(), child: const Text('返回列表')),
+            ],
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// 画布绘制封装

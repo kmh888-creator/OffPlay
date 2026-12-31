@@ -14,6 +14,8 @@ import 'games/arcade2.dart';
 import 'games/arcade3.dart';
 import 'games/think.dart';
 import 'games/extra.dart';
+import 'games/twoplayer_arcade.dart';
+import 'games/twoplayer_board.dart';
 
 class GameEntry {
   final String id;
@@ -22,7 +24,9 @@ class GameEntry {
   final String icon;
   final String desc;
   final Widget Function() build;
-  const GameEntry(this.id, this.name, this.cat, this.icon, this.build, {this.desc = ''});
+  /// 是否为双人同屏游戏（仅在双人模式中显示）
+  final bool twoP;
+  const GameEntry(this.id, this.name, this.cat, this.icon, this.build, {this.desc = '', this.twoP = false});
 }
 
 final List<GameEntry> kGames = [
@@ -106,6 +110,24 @@ final List<GameEntry> kGames = [
   GameEntry('reaction', '反应测试', '益智', '⚡', () => ReactionGame(), desc: '测试你的反应毫秒数'),
 ];
 
+/// 双人模式：仅包含适合两人在同一台设备上游玩的纯单机小游戏。
+final List<GameEntry> kTwoPlayerGames = [
+  GameEntry('p2_pong', '双人乒乓球', '对战', '🏓', () => const Pong2Game(), desc: '左右各一人上下滑动球拍，先得 5 分胜', twoP: true),
+  GameEntry('p2_hockey', '双人冰球', '对战', '🏒', () => const AirHockey2Game(), desc: '各守一边，拖动球拍对攻', twoP: true),
+  GameEntry('p2_snake', '双人贪吃蛇', '对战', '🐍', () => const Snake2Game(), desc: '上半屏 vs 下半屏，吃到苹果更长更安全', twoP: true),
+  GameEntry('p2_tank', '双人坦克大战', '对战', '🚜', () => const Tank2Game(), desc: '左右摇杆坦克对轰', twoP: true),
+  GameEntry('p2_tetris', '双人俄罗斯方块', '对战', '🧱', () => const Tetris2Game(), desc: '同屏两块场地比拼消行', twoP: true),
+  GameEntry('p2_reaction', '双人反应对决', '对战', '⚡', () => const Reaction2Game(), desc: '变绿抢按，抢跑要扣分', twoP: true),
+  GameEntry('p2_tug', '双人拔河', '对战', '🪢', () => const Tug2Game(), desc: '疯狂点击把绳子拉过来', twoP: true),
+  GameEntry('p2_dodge', '双人躲避球', '对战', '🔴', () => const Dodge2Game(), desc: '躲避红球，三局两胜', twoP: true),
+  GameEntry('p2_flappy', '双人像素小鸟', '对战', '🐤', () => const Flappy2Game(), desc: '上下分屏，谁先撞谁输', twoP: true),
+  GameEntry('p2_gomoku', '双人五子棋', '棋牌', '⚫', () => const Gomoku2Game(), desc: '15×15 同屏对弈', twoP: true),
+  GameEntry('p2_tictactoe', '双人井字棋', '棋牌', '❌', () => const TicTacToe2Game(), desc: '三子连线获胜', twoP: true),
+  GameEntry('p2_othello', '双人黑白棋', '棋牌', '⚪', () => const Othello2Game(), desc: '夹子翻转，多子者胜', twoP: true),
+  GameEntry('p2_connect4', '双人四子棋', '棋牌', '🔴', () => const Connect4_2Game(), desc: '轮流落子连成四子', twoP: true),
+  GameEntry('p2_memory', '双人记忆翻牌', '棋牌', '🃏', () => const Memory2Game(), desc: '轮流翻牌，配对多者胜', twoP: true),
+];
+
 String _suikaIcon(String last) => last;
 
 List<String> get kCategories {
@@ -115,3 +137,16 @@ List<String> get kCategories {
   }
   return set;
 }
+
+List<String> get kTwoPlayerCategories {
+  final set = <String>['全部'];
+  for (final g in kTwoPlayerGames) {
+    if (!set.contains(g.cat)) set.add(g.cat);
+  }
+  return set;
+}
+
+/// 按当前模式返回可选游戏列表。
+List<GameEntry> gamesForMode({required bool dual}) => dual ? kTwoPlayerGames : kGames;
+
+List<String> categoriesForMode({required bool dual}) => dual ? kTwoPlayerCategories : kCategories;
