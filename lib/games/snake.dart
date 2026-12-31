@@ -121,7 +121,7 @@ class _SnakeState extends ArcadeState<SnakeGame> {
   @override
   Widget play(BuildContext context) {
     return LayoutBuilder(builder: (c, box) {
-      final cell = math.min(box.maxWidth / cols, (box.maxHeight - 120) / rows);
+      final cell = math.max(4.0, math.min(box.maxWidth / cols, (box.maxHeight - 150) / rows));
       final w = cell * cols, h = cell * rows;
       return Column(
         mainAxisSize: MainAxisSize.min,
