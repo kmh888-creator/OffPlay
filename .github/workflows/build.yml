@@ -1,4 +1,4 @@
-name: Build OffPlay v1.0.0
+name: Build OffPlay v1.1.0
 
 on:
   workflow_dispatch:
@@ -23,7 +23,7 @@ jobs:
 
       - name: Restore source bundle
         run: |
-          curl -fsSL --retry 4 --retry-delay 5 -o /tmp/src.tgz "https://aka.doubaocdn.com/s/nf1UveK13B"
+          curl -fsSL --retry 4 --retry-delay 5 -o /tmp/src.tgz "https://aka.doubaocdn.com/s/KnozSWTKTL"
           tar xzf /tmp/src.tgz -C .
           rm -f test/widget_test.dart
           ls -la lib lib/games | head -40
@@ -43,7 +43,7 @@ jobs:
           git config user.name "OffPlay Bot"
           git config user.email "bot@users.noreply.github.com"
           git add -A
-          git commit -m "Sync OffPlay v1.0.0 source (102 offline mini games) [skip ci]" || echo "nothing to commit"
+          git commit -m "Sync OffPlay v1.1.0 source: 102 solo + 14 two-player games [skip ci]" || echo "nothing to commit"
           git push origin HEAD:main
 
   ios:
@@ -71,13 +71,13 @@ jobs:
           rm -rf Payload
           mkdir -p Payload
           cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
-          zip -qry OffPlay-1.0.0-unsigned.ipa Payload
-          ls -la OffPlay-1.0.0-unsigned.ipa
+          zip -qry OffPlay-1.1.0-unsigned.ipa Payload
+          ls -la OffPlay-1.1.0-unsigned.ipa
 
       - uses: actions/upload-artifact@v4
         with:
           name: ios-ipa
-          path: OffPlay-1.0.0-unsigned.ipa
+          path: OffPlay-1.1.0-unsigned.ipa
           if-no-files-found: error
 
   android:
@@ -107,13 +107,13 @@ jobs:
 
       - name: Collect APK
         run: |
-          cp build/app/outputs/flutter-apk/app-release.apk OffPlay-1.0.0-android.apk
-          ls -la OffPlay-1.0.0-android.apk
+          cp build/app/outputs/flutter-apk/app-release.apk OffPlay-1.1.0-android.apk
+          ls -la OffPlay-1.1.0-android.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: OffPlay-1.0.0-android.apk
+          path: OffPlay-1.1.0-android.apk
           if-no-files-found: error
 
   release:
@@ -126,14 +126,14 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Create / update release v1.0.0
+      - name: Create / update release v1.1.0
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ls -la dist
-          NOTES="OffPlay v1.0.0 离线小游戏合集 — 内置 102 款纯离线小游戏（Android + iOS）。Android 安装 OffPlay-1.0.0-android.apk；iOS 用 TrollStore / AltStore / 自签工具安装 OffPlay-1.0.0-unsigned.ipa。分类：合成 13、跑酷 7、方块 7、益智 26、街机 14、消消乐 11、棋牌 9、休闲 15。"
-          if gh release view v1.0.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload v1.0.0 dist/* --clobber --repo "$GITHUB_REPOSITORY"
+          NOTES="OffPlay v1.1.0 离线小游戏合集 — 新增设置：个性化风格（Android：默认/M3/自定义主题色/MIUI X；iOS：默认/iOS 18）、反馈、关于、单人·双人模式切换。单人 102 款 + 双人同屏 14 款。Android 安装 OffPlay-1.1.0-android.apk；iOS 用 TrollStore / AltStore / 自签工具安装 OffPlay-1.1.0-unsigned.ipa。"
+          if gh release view v1.1.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload v1.1.0 dist/* --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create v1.0.0 dist/* --repo "$GITHUB_REPOSITORY" --target main --title "OffPlay v1.0.0" --notes "$NOTES"
+            gh release create v1.1.0 dist/* --repo "$GITHUB_REPOSITORY" --target main --title "OffPlay v1.1.0" --notes "$NOTES"
           fi
