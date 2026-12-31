@@ -17,7 +17,8 @@ import UIKit
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     // v1.9：背景音乐播放器通道（AVAudioPlayer，纯本地文件播放，支持后台继续播放）
-    let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "OffPlayAudio")
+    // 注意：FlutterPluginRegistry.registrarForPlugin 在 Swift 里返回可选值，必须先解包。
+    guard let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "OffPlayAudio") else { return }
     let channel = FlutterMethodChannel(name: "offplay/audio", binaryMessenger: registrar.messenger())
     audioChannel = channel
     channel.setMethodCallHandler { [weak self] (call: FlutterMethodCall, result: @escaping FlutterResult) in
